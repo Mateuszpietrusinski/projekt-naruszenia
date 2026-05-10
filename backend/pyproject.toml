@@ -76,6 +76,9 @@ bdd_features_base_dir = "tests/bdd/features"
 filterwarnings = [
     "error",
     "ignore::DeprecationWarning:pydantic.*",
+    # @PRD-### and @KERNEL tags from BDD .feature files become pytest marks.
+    # We don't gate on them; they carry traceability metadata only.
+    "ignore::pytest.PytestUnknownMarkWarning",
 ]
 
 # ---------------------------------------------------------------------------
