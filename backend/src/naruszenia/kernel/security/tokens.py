@@ -31,6 +31,7 @@ class JwtIssuer:
     config: JwtConfig
 
     def issue_access(self, *, subject: str, claims: dict[str, Any] | None = None) -> str:
+        """Issue a short-lived access token for ``subject`` with optional extra claims."""
         now = datetime.now(tz=UTC)
         payload: dict[str, Any] = {
             "sub": subject,
@@ -42,6 +43,7 @@ class JwtIssuer:
         return jwt.encode(payload, self.config.secret, algorithm=self.config.algorithm)
 
     def issue_refresh(self, *, subject: str) -> str:
+        """Issue a longer-lived refresh token for ``subject``."""
         now = datetime.now(tz=UTC)
         payload = {
             "sub": subject,

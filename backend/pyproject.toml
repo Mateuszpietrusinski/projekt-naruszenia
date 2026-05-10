@@ -50,9 +50,11 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
+    "pytest-bdd>=8.1",
     "import-linter>=2.1",
     "ruff>=0.8",
     "mypy>=1.13",
+    "pre-commit>=4.0",
 ]
 
 # ---------------------------------------------------------------------------
@@ -66,7 +68,11 @@ markers = [
     "architecture: enforces architectural rules (dependency graph, inheritance)",
     "integration: hits real external systems (Postgres, filesystem)",
     "acceptance: end-to-end story tied to a PRD-### requirement",
+    "bdd: Given/When/Then scenario translated from an OpenSpec spec",
+    "slow: takes longer than 1s; pre-commit skips this marker",
+    "smoke: minimal sanity check used early in development",
 ]
+bdd_features_base_dir = "tests/bdd/features"
 filterwarnings = [
     "error",
     "ignore::DeprecationWarning:pydantic.*",
@@ -92,14 +98,26 @@ select = [
     "SIM",              # flake8-simplify
     "ARG",              # unused args
     "PTH",              # use pathlib
+    "D",                # pydocstyle — mandatory docstrings
+    "ANN",              # flake8-annotations — mandatory type hints
 ]
 ignore = [
     "S101",             # asserts allowed in tests
     "E501",             # line length handled by formatter
+    "D203",             # incompatible with D211
+    "D213",             # incompatible with D212
+    "ANN401",           # `Any` is sometimes legitimate (decoded JWT claims, etc.)
 ]
 
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "ARG"]
+"tests/**" = ["S", "ARG", "D", "ANN"]
+"alembic/**" = ["D", "ANN"]
+"src/naruszenia/app/cli.py" = ["D"]
+"src/naruszenia/__init__.py" = ["D"]
+"**/__init__.py" = ["D104"]
 
 [tool.ruff.format]
 quote-style = "double"

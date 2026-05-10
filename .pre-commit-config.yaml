@@ -1,0 +1,93 @@
+# Run with: pre-commit install (one-time per clone)
+# Bypassable only with explicit user authorisation: SKIP=hookname git commit ...
+default_install_hook_types: [pre-commit, commit-msg]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+
+  # ---- Backend (Python) ----------------------------------------------------
+  - repo: local
+    hooks:
+      - id: backend-ruff-check
+        name: backend · ruff check
+        entry: bash -c 'cd backend && uv run ruff check'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+
+      - id: backend-ruff-format
+        name: backend · ruff format
+        entry: bash -c 'cd backend && uv run ruff format --check'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+
+      - id: backend-mypy
+        name: backend · mypy --strict
+        entry: bash -c 'cd backend && uv run mypy --strict src/'
+        language: system
+        files: ^backend/(src|tests)/.*\.py$
+        pass_filenames: false
+
+      - id: backend-arch
+        name: backend · architecture tests
+        entry: bash -c 'cd backend && uv run pytest -m architecture -q'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+
+      - id: backend-import-linter
+        name: backend · import-linter contracts
+        entry: bash -c 'cd backend && uv run lint-imports'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+
+      - id: backend-fast-tests
+        name: backend · fast tests (unit + bdd, skip slow)
+        entry: bash -c 'cd backend && uv run pytest -m "not slow and not integration" -q'
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+        stages: [pre-commit]
+
+      - id: prd-traceability
+        name: PRD ↔ acceptance traceability
+        entry: bash -c 'python scripts/check_prd_traceability.py'
+        language: system
+        files: ^(docs/prd\.md|backend/tests/acceptance/.*)$
+        pass_filenames: false
+
+  # ---- Frontend (React + TypeScript) --------------------------------------
+  - repo: local
+    hooks:
+      - id: frontend-typecheck
+        name: frontend · tsc --noEmit
+        entry: bash -c 'cd frontend && npm run typecheck'
+        language: system
+        files: ^frontend/(src|.*\.(ts|tsx|json|js)).*$
+        pass_filenames: false
+
+      - id: frontend-lint
+        name: frontend · ESLint
+        entry: bash -c 'cd frontend && npm run lint'
+        language: system
+        files: ^frontend/.*\.(ts|tsx|js)$
+        pass_filenames: false
+
+      - id: frontend-tests
+        name: frontend · vitest
+        entry: bash -c 'cd frontend && npm run test -- --run'
+        language: system
+        files: ^frontend/.*\.(ts|tsx)$
+        pass_filenames: false

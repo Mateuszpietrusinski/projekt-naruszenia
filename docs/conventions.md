@@ -1,6 +1,69 @@
 # Conventions
 
-Idiom catalog and forbidden patterns. The architectural test suite enforces most of these — a violation fails CI.
+Idiom catalog and forbidden patterns. The architectural test suite + ruff + mypy + pre-commit enforce most of these — a violation fails CI.
+
+## Mandatory: type hints + docstrings
+
+Every Python function and class in `backend/src/` MUST have:
+
+1. **Full type annotations on signature** — every parameter typed, return type explicit (use `None` for procedures, never bare). `mypy --strict` enforces; CI rejects untyped code.
+2. **A docstring** stating the *responsibility* of the function/class — what it owns, not what each line does. One paragraph is fine; the goal is "a new contributor reading the docstring understands why this exists".
+
+Enforced by `ruff D` (pydocstyle) on `src/`. Tests are exempt from `D` rules (test names already describe behavior).
+
+WRONG:
+
+```python
+def submit(req):
+    incident = Incident(req.description, req.email)
+    return repo.save(incident)
+```
+
+RIGHT:
+
+```python
+def submit_incident(request: NewIncidentRequest, repo: IncidentRepository) -> Incident:
+    """Persist a new breach report and return the stored entity.
+
+    Generates a `public_id`, marks the report as `submitted`, and writes one
+    `audit_event` in the same transaction. The reporter's IP is stored verbatim
+    here; anonymisation happens later via the scheduled job in
+    ``slices.audit_log``.
+    """
+    incident = Incident.from_request(request)
+    return repo.save(incident)
+```
+
+Class docstrings describe what the class is responsible for and how it composes:
+
+```python
+@dataclass(frozen=True)
+class JwtIssuer:
+    """Issues short-lived access tokens and longer-lived refresh tokens.
+
+    Composed (not inherited): hold a ``JwtConfig`` and expose ``issue_access`` /
+    ``issue_refresh``. No subclass hierarchy. Token verification lives in
+    ``decode_token`` (free function) so callers do not need an issuer instance
+    just to read claims.
+    """
+    config: JwtConfig
+```
+
+## Mandatory: Context7 MCP for every dependency change
+
+Before adding, removing, or upgrading ANY Python or npm package — always — use the Context7 MCP server to confirm the latest stable version, current API, and any migration notes. Three steps:
+
+1. `mcp__context7__resolve-library-id` with the library name (e.g. "fastapi", "react-hook-form").
+2. Pick the best match by source reputation, code-snippet count, version specificity.
+3. `mcp__context7__query-docs` with the matched id and a precise question (e.g. "what's the latest stable version + breaking changes vs 0.115" or "current recommended setup for async testing").
+
+Then update `pyproject.toml` (backend) or `package.json` (frontend) with the resolved version and run `uv sync` / `npm install`. Document the rationale in the commit message.
+
+The `/add-dep <library>` slash command wraps this workflow.
+
+WHY: training cutoffs lag behind library releases by weeks-to-months. Without Context7 we copy stale APIs, miss security fixes, and pin versions that no longer exist. This is non-negotiable.
+
+## Inheritance allowlist (Python)
 
 ## Inheritance allowlist (Python)
 

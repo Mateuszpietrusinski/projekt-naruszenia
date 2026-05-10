@@ -1,6 +1,6 @@
 # Testing strategy
 
-Five layers on the backend, three on the frontend. Every layer has a clear purpose and a clear marker.
+Six layers on the backend, four on the frontend. **TDD verifies the code.** **BDD verifies that the running system behaves the way the spec promised.** Both are mandatory; OpenSpec scenarios are the source of truth for BDD.
 
 ## Backend layers
 
@@ -11,6 +11,7 @@ Five layers on the backend, three on the frontend. Every layer has a clear purpo
 | 3 | Adapter integration | `@pytest.mark.integration` | Driven adapters against real PostgreSQL | `test_sqlalchemy_incident_repository.py` |
 | 4 | Architectural | `@pytest.mark.architecture` | Dependency rules, inheritance allowlist | `test_dependencies.py`, `test_inheritance.py` |
 | 5 | Acceptance | `@pytest.mark.acceptance` | End-to-end story tied to a PRD-### | `test_anonymous_submission_acceptance.py` |
+| 6 | **BDD** | `@pytest.mark.bdd` | **Given/When/Then scenarios from `openspec/changes/<change>/specs/`** | `tests/bdd/features/incident_intake.feature` + `steps/intake_steps.py` |
 
 Run any single layer:
 
@@ -19,7 +20,33 @@ uv run pytest tests/unit/                  # layers 1+2
 uv run pytest -m integration                # layer 3
 uv run pytest -m architecture               # layer 4 (fastest signal)
 uv run pytest -m acceptance                 # layer 5
+uv run pytest -m bdd                        # layer 6 (Given/When/Then)
 ```
+
+## BDD: from OpenSpec spec to executable test
+
+Each `openspec/changes/<change>/specs/<capability>.md` declares Gherkin scenarios:
+
+```gherkin
+Scenario: Anonymous reporter submits a valid breach report
+  Given the public form is open
+  And the reporter chose anonymous mode
+  When they submit a complete form
+  Then the system returns HTTP 201
+  And the response contains a public_id matching "AHE-\d{4}-\d{3}"
+  And the database stores reporter_name as NULL
+  And one audit_event of type INCIDENT_CREATED is written
+  @PRD-002 @PRD-005
+```
+
+The `/bdd-from-spec <change>` command translates these scenarios verbatim into a `.feature` file under `backend/tests/bdd/features/` and generates step-definition stubs under `backend/tests/bdd/steps/`. The `@PRD-###` tags drive the traceability check.
+
+A scenario is "executable" when:
+- The `.feature` file exists.
+- Every step has a step-definition.
+- `pytest -m bdd` passes.
+
+A spec scenario without a passing BDD test BLOCKS archiving the OpenSpec change.
 
 ### PRD traceability
 
@@ -57,7 +84,10 @@ Both run on every PR; failure blocks merge.
 |---|---|---|---|
 | 1 | Component | Vitest + React Testing Library | Component renders + interacts correctly |
 | 2 | Schema | Vitest | Zod schemas accept valid input, reject invalid |
-| 3 | E2E (optional) | Playwright | Full user flow through real browser |
+| 3 | **BDD** | **`@amiceli/vitest-cucumber`** | **Given/When/Then UI scenarios from OpenSpec specs** |
+| 4 | E2E (optional) | Playwright | Full user flow through real browser |
+
+Frontend BDD `.feature` files live at `frontend/src/features/<feature>/__tests__/*.feature` with matching step files. Same `@PRD-###` tag convention as backend.
 
 Component tests live alongside the feature: `frontend/src/features/<name>/__tests__/`.
 

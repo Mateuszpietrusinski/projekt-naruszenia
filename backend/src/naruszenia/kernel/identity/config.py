@@ -58,6 +58,7 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
+        """Return True iff the runtime environment is ``production``."""
         return self.naruszenia_env is Environment.production
 
 
@@ -68,5 +69,4 @@ def get_settings() -> Settings:
     Cached so env parsing runs once. Reset cache in tests via
     ``get_settings.cache_clear()`` after monkeypatching env vars.
     """
-
     return Settings()

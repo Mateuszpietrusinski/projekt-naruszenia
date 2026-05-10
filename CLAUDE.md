@@ -2,6 +2,14 @@
 
 Repository entry point for any agent (and human) working in this codebase. Terse map; the authoritative content lives in `docs/`.
 
+## Non-negotiable rules (read FIRST, every session)
+
+1. **Context7 MCP for every package install.** Before adding any Python or npm dependency — always — call `mcp__context7__resolve-library-id` and `mcp__context7__query-docs` to confirm the latest stable version, current API, and any migration notes. This applies to NEW packages and to UPGRADES. Never guess a version. Use the `/add-dep` command (it wraps the workflow).
+2. **Every Python function and class has a docstring.** Type-hinted signatures are mandatory (`mypy --strict` enforces). The docstring states *what the function/class is responsible for*, not *what each line does*. Pre-commit blocks merges with missing docstrings via `ruff D`.
+3. **BDD scenarios from OpenSpec specs MUST become executable tests.** Each `openspec/changes/<change>/specs/*.md` file declares Given/When/Then. Those scenarios are translated 1:1 into `pytest-bdd` `.feature` files for backend and `vitest-cucumber` `.feature` files for frontend. The scenario tag carries the `PRD-###` for traceability.
+4. **Pre-commit gate is binding.** Every commit triggers ruff + mypy + arch tests + import-linter + pytest-bdd `--mark "not slow"` on the backend, and ESLint + tsc + vitest on the frontend. A red gate blocks the commit. Do not `git commit --no-verify` unless explicitly authorised by the user.
+5. **The research bundle at `docs/research/` is binding context** for every OpenSpec change. Every proposal must reference the research files it draws on (e.g. "this slice implements §F + §G of `docs/research/schema-formularza.md`").
+
 ## What this project is
 
 Web application for **reporting personal data security breaches** (GDPR Art. 33/34) — student diploma project at AHE Łódź ("ZDW: Ochrona danych — Projekt", Topic 16, Group 11).
@@ -66,6 +74,19 @@ Frontend: component tests (Vitest + React Testing Library), e2e (Playwright — 
 
 Full strategy: [docs/testing-strategy.md](docs/testing-strategy.md).
 
+## Research bundle (binding context)
+
+`docs/research/` contains the four authoritative research documents that frame every design decision:
+
+| File | What it provides |
+|---|---|
+| `regulacje.md` | GDPR Art. 4/33/34/83 + UODO ZSI + EDPB 9/2022 — the legal contract the app implements |
+| `schema-formularza.md` | 50+ field schema across sections A-J + 10 enums + mapping to Art. 33 (3) lit. a-d |
+| `benchmarks.md` | UODO/ICO/CNIL/OneTrust/Archer/DFIR-IRIS comparison + 3 inspirations + 3 anti-patterns + project niche |
+| `architektura-szkic.md` | Initial stack/architecture sketch (FastAPI + React + Postgres + Docker) — superseded where conflict with this CLAUDE.md, but still source of truth for non-architectural decisions (OWASP coverage, weekly plan, demo scenarios) |
+
+Every OpenSpec change MUST cite the research file(s) it implements. The agents check this — proposals without citations are rejected.
+
 ## Subagents
 
 Project-scoped subagents under `.claude/agents/`:
@@ -88,6 +109,9 @@ Project-scoped commands under `.claude/commands/`:
 | `/build-feature <name>` | Dispatches `frontend-feature-builder` scoped to frontend `<name>` |
 | `/run-arch-tests` | Runs `pytest -m architecture` + `lint-imports` |
 | `/sync-prd` | Runs the PRD-traceability check |
+| `/add-dep <name>` | Resolves version via Context7 MCP, then adds to backend `pyproject.toml` or frontend `package.json` |
+| `/precommit` | Runs the full pre-commit suite (lint + types + arch + fast tests) |
+| `/bdd-from-spec <change>` | Translates Given/When/Then scenarios from an OpenSpec change into `pytest-bdd` / `vitest-cucumber` feature files |
 
 ## OpenSpec workflow
 
@@ -127,6 +151,7 @@ First time after clone:
 ```bash
 make bootstrap                          # installs uv + npm deps
 make up                                 # docker compose up -d (postgres)
+pre-commit install                      # enable the pre-commit gate
 ```
 
 Backend:
@@ -136,6 +161,7 @@ cd backend
 uv sync                                 # install
 uv run pytest                           # all tests
 uv run pytest -m architecture           # arch tests only (fastest signal)
+uv run pytest -m bdd                    # BDD scenarios (Given/When/Then)
 uv run ruff check && uv run ruff format # lint + format
 uv run mypy --strict src/               # type-check
 uv run lint-imports                     # import-linter contracts

@@ -27,6 +27,9 @@ Before writing code:
 - **Domain layer is pure.** No FastAPI, no SQLAlchemy, no httpx, no `os.environ`. Domain is functions and value objects.
 - **Each port is a `typing.Protocol`** in `application/ports/{driving,driven}.py`.
 - **Driven adapters are sibling classes, not subclasses.** Two implementations of the same Protocol live side by side, not in an inheritance chain.
+- **Every function and class has a Google-style docstring + full type hints.** Pre-commit blocks merges otherwise (ruff `D` + `ANN`).
+- **Every BDD scenario from `openspec/changes/<change>/specs/` is mirrored** in `backend/tests/bdd/features/` with passing step definitions. Use `/bdd-from-spec <change>` to generate the stubs.
+- **Adding any dependency goes through `/add-dep` (Context7 MCP).** Never edit `pyproject.toml` to add a new package without resolving the latest stable version via Context7 first.
 
 ## Required slice structure
 

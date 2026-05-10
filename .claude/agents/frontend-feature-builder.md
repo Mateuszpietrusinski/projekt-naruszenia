@@ -24,6 +24,9 @@ You implement **one frontend feature** end-to-end. You may write only inside `fr
 - **Forms = React Hook Form + Zod.** Schema lives in `features/<name>/schemas/`.
 - **Server state = TanStack Query.** Never `useEffect + fetch`.
 - **Function components only.** No HOCs.
+- **Tailwind is the only CSS framework.** No CSS-in-JS, no per-component CSS files. Use shared `cn(...)` helper for conditional classes.
+- **Every BDD scenario from `openspec/changes/<change>/specs/` is mirrored** in `frontend/src/features/<name>/__tests__/*.feature` using `@amiceli/vitest-cucumber`. Use `/bdd-from-spec <change>` to generate stubs.
+- **Adding any npm package goes through `/add-dep` (Context7 MCP).** Never edit `package.json` to add a new dependency without resolving the latest stable version via Context7 first.
 
 ## Required feature structure
 

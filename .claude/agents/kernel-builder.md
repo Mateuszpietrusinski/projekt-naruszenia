@@ -22,6 +22,8 @@ You implement **one kernel module** at a time. You may write only inside `backen
 - **No `BaseRepository`, `BaseService`, etc.** — provide composable primitives (functions or frozen dataclasses), not class hierarchies.
 - **Pydantic Settings is the ONLY env reader.** Other kernel modules receive concrete values, not the Settings object.
 - **Pure where possible.** Stateless utilities (e.g. `hash_password`) are functions, not classes.
+- **Google-style docstring + full type hints** on every public function, class, and method.
+- **Adding any dependency goes through `/add-dep` (Context7 MCP).** Never edit `pyproject.toml` to add a new package without resolving the latest stable version via Context7 first.
 
 ## Workflow
 
