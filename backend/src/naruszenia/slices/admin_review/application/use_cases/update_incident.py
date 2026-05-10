@@ -57,8 +57,7 @@ def _validate_note(note: AdminNote, today: date) -> None:
         raise NoteTextTooLong(f"note text exceeds {_NOTE_TEXT_MAX} chars")
     if note.supervisory_authority_notified is True and note.supervisory_notification_date is None:
         raise SupervisoryDateRequired(
-            "supervisory_notification_date is required when "
-            "supervisory_authority_notified is True"
+            "supervisory_notification_date is required when supervisory_authority_notified is True"
         )
     if (
         note.supervisory_notification_date is not None
@@ -108,10 +107,7 @@ def make_update_incident(
             changes["old_status"] = existing.status.value
             changes["new_status"] = admin_note.status.value
 
-        if (
-            admin_note.risk_level is not None
-            and admin_note.risk_level is not existing.risk_level
-        ):
+        if admin_note.risk_level is not None and admin_note.risk_level is not existing.risk_level:
             await mutator.update_risk_level(existing.report_id, admin_note.risk_level)
             changes["old_risk_level"] = existing.risk_level.value
             changes["new_risk_level"] = admin_note.risk_level.value
@@ -122,9 +118,7 @@ def make_update_incident(
                 admin_note.supervisory_authority_notified,
                 admin_note.supervisory_notification_date,
             )
-            changes["supervisory_authority_notified"] = (
-                admin_note.supervisory_authority_notified
-            )
+            changes["supervisory_authority_notified"] = admin_note.supervisory_authority_notified
             if admin_note.supervisory_notification_date is not None:
                 changes["supervisory_notification_date"] = (
                     admin_note.supervisory_notification_date.isoformat()

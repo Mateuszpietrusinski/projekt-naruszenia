@@ -134,7 +134,9 @@ def given_two_event_types(bdd_ctx: dict[str, Any], a: int, b: int) -> None:
 def given_date_range_rows(bdd_ctx: dict[str, Any], a: int, day_a: str, b: int, day_b: str) -> None:
     date_a = datetime.fromisoformat(f"{day_a}T12:00:00+00:00")
     date_b = datetime.fromisoformat(f"{day_b}T12:00:00+00:00")
-    rows = [_view(occurred_at=date_a) for _ in range(a)] + [_view(occurred_at=date_b) for _ in range(b)]
+    rows = [_view(occurred_at=date_a) for _ in range(a)] + [
+        _view(occurred_at=date_b) for _ in range(b)
+    ]
     reader = FakeAuditEventReader(rows=rows)
     bdd_ctx["reader"] = reader
     bdd_ctx["client"] = _build_client(reader, require_auth=False)
@@ -148,7 +150,9 @@ def given_date_range_rows(bdd_ctx: dict[str, Any], a: int, day_a: str, b: int, d
 def given_two_incident_groups(bdd_ctx: dict[str, Any], a: int, b: int) -> None:
     inc_a = uuid4()
     inc_b = uuid4()
-    rows = [_view(incident_id=inc_a) for _ in range(a)] + [_view(incident_id=inc_b) for _ in range(b)]
+    rows = [_view(incident_id=inc_a) for _ in range(a)] + [
+        _view(incident_id=inc_b) for _ in range(b)
+    ]
     reader = FakeAuditEventReader(rows=rows)
     bdd_ctx["reader"] = reader
     bdd_ctx["first_incident_id"] = inc_a

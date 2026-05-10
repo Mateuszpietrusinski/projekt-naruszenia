@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -88,9 +88,7 @@ class _StateReader:
         if filter.reporter_email is not None:
             pat = filter.reporter_email.lower()
             items = [
-                i
-                for i in items
-                if i.reporter_email is not None and pat in i.reporter_email.lower()
+                i for i in items if i.reporter_email is not None and pat in i.reporter_email.lower()
             ]
         total = len(items)
         paged = items[pagination.offset : pagination.offset + pagination.limit]
@@ -105,16 +103,12 @@ class _StateMutator:
     def __init__(self, state: _State) -> None:
         self._state = state
 
-    async def update_status(
-        self, report_id: uuid.UUID, new_status: IncidentStatus
-    ) -> None:
+    async def update_status(self, report_id: uuid.UUID, new_status: IncidentStatus) -> None:
         for pid, det in list(self._state.incidents.items()):
             if det.report_id == report_id:
                 self._state.incidents[pid] = replace(det, status=new_status)
 
-    async def update_risk_level(
-        self, report_id: uuid.UUID, risk_level: RiskLevel
-    ) -> None:
+    async def update_risk_level(self, report_id: uuid.UUID, risk_level: RiskLevel) -> None:
         for pid, det in list(self._state.incidents.items()):
             if det.report_id == report_id:
                 self._state.incidents[pid] = replace(det, risk_level=risk_level)
@@ -138,12 +132,8 @@ class _StateAuditReader:
     def __init__(self, state: _State) -> None:
         self._state = state
 
-    async def list_for_incident(
-        self, incident_id: uuid.UUID
-    ) -> list[AuditEventSummary]:
-        return sorted(
-            self._state.audit.get(incident_id, []), key=lambda e: e.created_at
-        )
+    async def list_for_incident(self, incident_id: uuid.UUID) -> list[AuditEventSummary]:
+        return sorted(self._state.audit.get(incident_id, []), key=lambda e: e.created_at)
 
 
 class _StateAuditLog:
@@ -264,13 +254,10 @@ def given_five_incidents(state: _State) -> None:
 
 @given(
     parsers.parse(
-        '{many:d} incidents with status "{status_a}" and '
-        '{other:d} with status "{status_b}" exist'
+        '{many:d} incidents with status "{status_a}" and {other:d} with status "{status_b}" exist'
     )
 )
-def given_status_split(
-    state: _State, many: int, status_a: str, other: int, status_b: str
-) -> None:
+def given_status_split(state: _State, many: int, status_a: str, other: int, status_b: str) -> None:
     counter = 1
     for _ in range(many):
         pid = f"AHE-2026-{counter:03d}"
@@ -288,9 +275,7 @@ def given_status_split(
         '{other:d} with risk_level "{risk_b}" exist'
     )
 )
-def given_risk_split(
-    state: _State, many: int, risk_a: str, other: int, risk_b: str
-) -> None:
+def given_risk_split(state: _State, many: int, risk_a: str, other: int, risk_b: str) -> None:
     counter = 1
     for _ in range(many):
         pid = f"AHE-2026-{counter:03d}"
@@ -302,11 +287,7 @@ def given_risk_split(
         counter += 1
 
 
-@given(
-    parsers.parse(
-        '{three:d} incidents exist on dates "{d1}", "{d2}", "{d3}"'
-    )
-)
+@given(parsers.parse('{three:d} incidents exist on dates "{d1}", "{d2}", "{d3}"'))
 def given_three_dates(state: _State, three: int, d1: str, d2: str, d3: str) -> None:
     assert three == 3
     for i, ds in enumerate([d1, d2, d3], start=1):
@@ -316,11 +297,7 @@ def given_three_dates(state: _State, three: int, d1: str, d2: str, d3: str) -> N
         state.incidents[pid] = replace(det, report_date=new_date)
 
 
-@given(
-    parsers.parse(
-        'an incident with status "{stt}" on date "{ds}" exists'
-    )
-)
+@given(parsers.parse('an incident with status "{stt}" on date "{ds}" exists'))
 def given_status_date_incident(state: _State, stt: str, ds: str) -> None:
     pid = f"AHE-2026-{len(state.incidents) + 1:03d}"
     det = make_detail(pid, status=IncidentStatus(stt))
@@ -335,11 +312,7 @@ def given_n_incidents(state: _State, n: int) -> None:
         state.incidents[pid] = make_detail(pid)
 
 
-@given(
-    parsers.parse(
-        'an incident with public_id "{public_id}" exists with two audit events'
-    )
-)
+@given(parsers.parse('an incident with public_id "{public_id}" exists with two audit events'))
 def given_incident_with_two_audits(state: _State, public_id: str) -> None:
     det = make_detail(public_id)
     state.incidents[public_id] = det
@@ -515,4 +488,4 @@ _PUBLIC_ID_RE = re.compile(r"^AHE-\d{4}-\d{3}$")
 
 def _ignored_use(unused: Any = None) -> None:
     """Placeholder to keep imports referenced when needed by future tests."""
-    del unused, asdict, _PUBLIC_ID_RE
+    del unused

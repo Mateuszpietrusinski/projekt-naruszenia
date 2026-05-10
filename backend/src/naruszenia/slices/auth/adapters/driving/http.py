@@ -98,7 +98,7 @@ def build_auth_router(deps: AuthDependencies) -> APIRouter:
         request: Request,  # noqa: ARG001 — kept for slowapi decorator wrapping
         body: CredentialsRequest,
         response: Response,
-        login_use_case: Login = Depends(_login_dep),  # noqa: B008 — FastAPI idiom
+        login_use_case: Login = Depends(_login_dep),
     ) -> AccessTokenResponse:
         """Handle ``POST /api/auth/login``."""
         try:
@@ -143,7 +143,7 @@ def build_auth_router(deps: AuthDependencies) -> APIRouter:
     )
     async def refresh_endpoint(
         refresh_token: str | None = Cookie(default=None, alias=REFRESH_COOKIE_NAME),
-        refresh_use_case: RefreshAccessToken = Depends(_refresh_dep),  # noqa: B008 — FastAPI idiom
+        refresh_use_case: RefreshAccessToken = Depends(_refresh_dep),
     ) -> AccessTokenResponse:
         """Handle ``POST /api/auth/refresh``."""
         if not refresh_token:
@@ -175,7 +175,7 @@ def build_auth_router(deps: AuthDependencies) -> APIRouter:
     async def logout_endpoint(
         response: Response,
         refresh_token: str | None = Cookie(default=None, alias=REFRESH_COOKIE_NAME),
-        logout_use_case: Logout = Depends(_logout_dep),  # noqa: B008 — FastAPI idiom
+        logout_use_case: Logout = Depends(_logout_dep),
     ) -> Response:
         """Handle ``POST /api/auth/logout``."""
         await logout_use_case(refresh_token=refresh_token or "")

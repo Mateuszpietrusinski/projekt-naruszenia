@@ -108,20 +108,15 @@ def make_upload_attachment(
         """Run the upload-attachment use case for one request."""
         incident_id = await incidents.get_incident_id(request.incident_public_id)
         if incident_id is None:
-            raise IncidentNotFound(
-                f"No incident with public_id {request.incident_public_id!r}"
-            )
+            raise IncidentNotFound(f"No incident with public_id {request.incident_public_id!r}")
 
         existing = await repo.count_by_incident(incident_id)
         if existing >= constraints.max_files_per_incident:
-            raise TooManyAttachments(
-                "maximum number of attachments reached for this incident"
-            )
+            raise TooManyAttachments("maximum number of attachments reached for this incident")
 
         if len(request.file_bytes) > constraints.max_size_bytes:
             raise FileTooLarge(
-                f"file size {len(request.file_bytes)} exceeds limit "
-                f"{constraints.max_size_bytes}"
+                f"file size {len(request.file_bytes)} exceeds limit {constraints.max_size_bytes}"
             )
 
         detected_mime = mime_validator.detect(request.file_bytes)
@@ -129,9 +124,7 @@ def make_upload_attachment(
             detected_mime in constraints.blocked_mimes
             or detected_mime not in constraints.allowed_mimes
         ):
-            raise MimeNotAllowed(
-                f"detected MIME {detected_mime!r} not in allowed list"
-            )
+            raise MimeNotAllowed(f"detected MIME {detected_mime!r} not in allowed list")
 
         attachment_id = cast(AttachmentId, uuid4())
         filename_stored = f"{uuid4()}.{_ext_for(detected_mime)}"

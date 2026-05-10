@@ -87,13 +87,13 @@ def build_audit_log_router(deps: AuditLogDependencies) -> APIRouter:
         },
     )
     async def list_audit_events_endpoint(
-        _admin: Any = Depends(deps.require_admin),  # noqa: B008 — FastAPI idiom
-        list_use_case: ListAuditEvents = Depends(_list_events_dep),  # noqa: B008
+        _admin: Any = Depends(deps.require_admin),
+        list_use_case: ListAuditEvents = Depends(_list_events_dep),
         event_type: str | None = Query(default=None),
-        incident_id: UUID | None = Query(default=None),  # noqa: B008
-        actor_id: UUID | None = Query(default=None),  # noqa: B008
-        date_from: datetime | None = Query(default=None),  # noqa: B008
-        date_to: datetime | None = Query(default=None),  # noqa: B008
+        incident_id: UUID | None = Query(default=None),
+        actor_id: UUID | None = Query(default=None),
+        date_from: datetime | None = Query(default=None),
+        date_to: datetime | None = Query(default=None),
         limit: int = Query(default=50, ge=1, le=200),
         offset: int = Query(default=0, ge=0),
     ) -> AuditEventListResponse:
@@ -143,13 +143,13 @@ def build_audit_log_router(deps: AuditLogDependencies) -> APIRouter:
         },
     )
     async def export_audit_events_endpoint(
-        _admin: Any = Depends(deps.require_admin),  # noqa: B008
-        export_use_case: ExportAuditEvents = Depends(_export_events_dep),  # noqa: B008
+        _admin: Any = Depends(deps.require_admin),
+        export_use_case: ExportAuditEvents = Depends(_export_events_dep),
         event_type: str | None = Query(default=None),
-        incident_id: UUID | None = Query(default=None),  # noqa: B008
-        actor_id: UUID | None = Query(default=None),  # noqa: B008
-        date_from: datetime | None = Query(default=None),  # noqa: B008
-        date_to: datetime | None = Query(default=None),  # noqa: B008
+        incident_id: UUID | None = Query(default=None),
+        actor_id: UUID | None = Query(default=None),
+        date_from: datetime | None = Query(default=None),
+        date_to: datetime | None = Query(default=None),
     ) -> Response:
         """Handle ``GET /api/audit-events.csv``."""
         filter = AuditFilter(

@@ -61,9 +61,7 @@ def _prefix_detect(data: bytes) -> str:
     return "application/octet-stream"
 
 
-_PRINTABLE: frozenset[int] = frozenset(
-    [*range(0x20, 0x7F), 0x09, 0x0A, 0x0D]
-)
+_PRINTABLE: frozenset[int] = frozenset([*range(0x20, 0x7F), 0x09, 0x0A, 0x0D])
 
 
 @dataclass(frozen=True)

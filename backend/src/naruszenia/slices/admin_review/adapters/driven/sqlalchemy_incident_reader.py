@@ -90,9 +90,7 @@ class SqlalchemyIncidentReader:
     def _apply_sort(stmt: Any, filter: ListFilter) -> Any:
         """Return ``stmt`` with ORDER BY appended per the filter's sort fields."""
         column = (
-            incident_table.c.status
-            if filter.sort_by == "status"
-            else incident_table.c.report_date
+            incident_table.c.status if filter.sort_by == "status" else incident_table.c.report_date
         )
         direction = asc if filter.sort_dir == "asc" else desc
         return stmt.order_by(direction(column))

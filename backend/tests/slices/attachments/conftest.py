@@ -38,9 +38,7 @@ class FakeAttachmentRepository:
             if a.incident_id == incident_id and (include_hidden or not a.is_hidden)
         ]
 
-    async def get(
-        self, attachment_id: AttachmentId, incident_id: IncidentId
-    ) -> Attachment | None:
+    async def get(self, attachment_id: AttachmentId, incident_id: IncidentId) -> Attachment | None:
         for a in self.saved:
             if a.id == attachment_id and a.incident_id == incident_id:
                 return a
@@ -82,7 +80,7 @@ class FakeMimeValidator:
 
     forced: str = "application/pdf"
 
-    def detect(self, data: bytes) -> str:  # noqa: ARG002 — bytes ignored by design
+    def detect(self, data: bytes) -> str:
         return self.forced
 
 
@@ -100,9 +98,7 @@ class FakeAuditLog:
 class FakeClock:
     """Frozen UTC clock for deterministic assertions."""
 
-    fixed: datetime = field(
-        default_factory=lambda: datetime(2026, 5, 10, 20, 0, 0, tzinfo=UTC)
-    )
+    fixed: datetime = field(default_factory=lambda: datetime(2026, 5, 10, 20, 0, 0, tzinfo=UTC))
 
     def now(self) -> Timestamp:
         return cast(Timestamp, self.fixed)

@@ -134,9 +134,7 @@ class FakeIncidentReader:
 class FakeIncidentMutator:
     status_updates: list[tuple[uuid.UUID, IncidentStatus]] = field(default_factory=list)
     risk_updates: list[tuple[uuid.UUID, RiskLevel]] = field(default_factory=list)
-    supervisory_updates: list[tuple[uuid.UUID, bool, date | None]] = field(
-        default_factory=list
-    )
+    supervisory_updates: list[tuple[uuid.UUID, bool, date | None]] = field(default_factory=list)
     backing: dict[str, IncidentDetail] = field(default_factory=dict)
 
     async def update_status(

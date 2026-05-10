@@ -74,9 +74,7 @@ def _build_require_admin(
     """Construct the FastAPI dependency that verifies an admin access token."""
 
     async def require_admin(
-        credentials: Annotated[
-            HTTPAuthorizationCredentials | None, Depends(_bearer)
-        ] = None,
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)] = None,
     ) -> AdminId:
         """Verify the bearer token and return an :class:`AdminId`."""
         if credentials is None or not credentials.credentials:
@@ -132,7 +130,7 @@ def make_admin_review_router(
 
     @router.get("", response_model=IncidentListResponse)
     async def list_route(
-        _admin: Annotated[AdminId, Depends(require_admin)],
+        _admin: AdminId = Depends(require_admin),
         status_filter: Annotated[IncidentStatus | None, Query(alias="status")] = None,
         risk_level: Annotated[RiskLevel | None, Query()] = None,
         date_from: Annotated[date | None, Query()] = None,
@@ -166,7 +164,7 @@ def make_admin_review_router(
     @router.get("/{public_id}", response_model=IncidentDetailSchema)
     async def show_route(
         public_id: str,
-        _admin: Annotated[AdminId, Depends(require_admin)],
+        _admin: AdminId = Depends(require_admin),
     ) -> IncidentDetailSchema:
         """Return the full detail of one incident, including the audit timeline."""
         try:
@@ -183,7 +181,7 @@ def make_admin_review_router(
         public_id: str,
         body: PatchIncidentRequest,
         request: Request,
-        admin: Annotated[AdminId, Depends(require_admin)],
+        admin: AdminId = Depends(require_admin),
     ) -> IncidentDetailSchema:
         """Apply a PATCH mutation and return the refreshed detail."""
         note = AdminNote(
@@ -208,7 +206,7 @@ def make_admin_review_router(
             ) from exc
         except SupervisoryDateRequired as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={
                     "field": "supervisory_notification_date",
                     "error": "required when supervisory_authority_notified is true",
@@ -216,7 +214,7 @@ def make_admin_review_router(
             ) from exc
         except SupervisoryDateInFuture as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={
                     "field": "supervisory_notification_date",
                     "error": "must not be in the future",
@@ -224,7 +222,7 @@ def make_admin_review_router(
             ) from exc
         except NoteTextTooLong as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={"field": "internal_note", "error": "exceeds 2000 chars"},
             ) from exc
         return _detail_to_schema(detail)
@@ -232,7 +230,7 @@ def make_admin_review_router(
     @router.get("/{public_id}/audit", response_model=AuditTimelineResponse)
     async def audit_route(
         public_id: str,
-        _admin: Annotated[AdminId, Depends(require_admin)],
+        _admin: AdminId = Depends(require_admin),
     ) -> AuditTimelineResponse:
         """Return the read-only audit timeline for one incident."""
         try:

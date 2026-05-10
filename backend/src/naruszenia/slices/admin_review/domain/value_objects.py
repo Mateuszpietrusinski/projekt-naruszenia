@@ -87,9 +87,7 @@ class Pagination:
     def __post_init__(self) -> None:
         """Validate bounds after frozen construction."""
         if self.limit < _LIMIT_MIN or self.limit > _LIMIT_MAX:
-            raise ValueError(
-                f"limit must be {_LIMIT_MIN}..{_LIMIT_MAX}, got {self.limit}"
-            )
+            raise ValueError(f"limit must be {_LIMIT_MIN}..{_LIMIT_MAX}, got {self.limit}")
         if self.offset < 0:
             raise ValueError(f"offset must be >= 0, got {self.offset}")
 

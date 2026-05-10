@@ -31,9 +31,7 @@ class AttachmentMetadataResponse(BaseModel):
         description="Admin user id; None when that admin has been deleted.",
     )
     uploaded_at: datetime = Field(description="UTC timestamp of upload.")
-    is_hidden: bool = Field(
-        default=False, description="Soft-hide flag (PRD-036)."
-    )
+    is_hidden: bool = Field(default=False, description="Soft-hide flag (PRD-036).")
 
 
 class HideAttachmentRequest(BaseModel):
@@ -46,6 +44,4 @@ class HideAttachmentRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    is_hidden: bool = Field(
-        description="Desired hidden state; True hides, False unhides."
-    )
+    is_hidden: bool = Field(description="Desired hidden state; True hides, False unhides.")

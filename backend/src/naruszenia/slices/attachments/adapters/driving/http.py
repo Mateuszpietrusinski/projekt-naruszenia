@@ -112,7 +112,7 @@ def build_attachments_router(
         request: Request,
         public_id: str,
         file: UploadFile,
-        actor_id: UserId = Depends(deps.require_admin),  # noqa: B008 — FastAPI idiom
+        actor_id: UserId = Depends(deps.require_admin),
     ) -> Response:
         """POST handler — store one uploaded file against the incident."""
         public_id = _public_id_param(public_id)
@@ -155,7 +155,7 @@ def build_attachments_router(
     async def list_endpoint(
         public_id: str,
         include_hidden: bool = False,
-        _actor_id: UserId = Depends(deps.require_admin),  # noqa: B008
+        _actor_id: UserId = Depends(deps.require_admin),
     ) -> list[AttachmentMetadataResponse]:
         """GET handler — list metadata; hidden filtered out unless requested."""
         public_id = _public_id_param(public_id)
@@ -170,7 +170,7 @@ def build_attachments_router(
         request: Request,
         public_id: str,
         attachment_id: UUID,
-        actor_id: UserId = Depends(deps.require_admin),  # noqa: B008
+        actor_id: UserId = Depends(deps.require_admin),
     ) -> StreamingResponse:
         """GET handler — stream attachment bytes with Content-Disposition."""
         public_id = _public_id_param(public_id)
@@ -206,7 +206,7 @@ def build_attachments_router(
         public_id: str,
         attachment_id: UUID,
         body: HideAttachmentRequest,
-        actor_id: UserId = Depends(deps.require_admin),  # noqa: B008
+        actor_id: UserId = Depends(deps.require_admin),
     ) -> AttachmentMetadataResponse:
         """PATCH handler — flip ``is_hidden`` (PRD-036)."""
         public_id = _public_id_param(public_id)

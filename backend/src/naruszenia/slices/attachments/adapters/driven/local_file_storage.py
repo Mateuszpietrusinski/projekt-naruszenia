@@ -29,13 +29,20 @@ class LocalFileStorage:
     def _resolve(self, path: str) -> Path:
         """Join ``base_dir`` with ``path`` and harden against traversal.
 
-        Strips any leading slash so the caller cannot escape ``base_dir``
-        via an absolute ``path``. The use case already generates
-        UUID-only relative paths, but defence-in-depth is cheap.
+        Rejects absolute paths and parent-directory traversal explicitly
+        so the caller cannot escape ``base_dir``. The use case already
+        generates UUID-only relative paths, but defence-in-depth is cheap.
+
+        Raises:
+            ValueError: when ``path`` is absolute, contains ``..`` segments,
+                or otherwise resolves outside ``base_dir``.
         """
-        cleaned = path.lstrip("/").lstrip(os.sep)
-        absolute = (self.base_dir / cleaned).resolve()
-        # Ensure resolved path stays inside base_dir.
+        if path.startswith(("/", os.sep)) or Path(path).is_absolute():
+            raise ValueError(f"absolute path not allowed: {path!r}")
+        if ".." in Path(path).parts:
+            raise ValueError(f"parent traversal not allowed: {path!r}")
+        absolute = (self.base_dir / path).resolve()
+        # Defence-in-depth: ensure the resolved path stays inside base_dir.
         base_resolved = self.base_dir.resolve()
         if base_resolved not in absolute.parents and absolute != base_resolved:
             raise ValueError(f"path escapes base_dir: {path!r}")

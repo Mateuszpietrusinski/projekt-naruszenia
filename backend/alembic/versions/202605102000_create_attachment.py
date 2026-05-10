@@ -40,9 +40,7 @@ def upgrade() -> None:
             nullable=True,
         ),
         sa.Column("uploaded_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column(
-            "is_hidden", sa.Boolean(), nullable=False, server_default=sa.false()
-        ),
+        sa.Column("is_hidden", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.CheckConstraint("size_bytes > 0", name="ck_attachment_size_positive"),
     )
     op.create_index("idx_attachment_incident_id", "attachment", ["incident_id"])

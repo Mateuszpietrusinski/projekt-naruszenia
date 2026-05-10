@@ -77,9 +77,7 @@ async def test_show_incident_merges_timeline_and_notes() -> None:
         by_incident={
             detail.report_id: [
                 make_summary_entry(detail.report_id, "INCIDENT_CREATED"),
-                make_summary_entry(
-                    detail.report_id, "NOTE_ADDED", payload={"note": "Looks bad"}
-                ),
+                make_summary_entry(detail.report_id, "NOTE_ADDED", payload={"note": "Looks bad"}),
             ]
         }
     )
@@ -146,9 +144,7 @@ async def test_update_incident_rejects_future_supervisory_date() -> None:
     audit_log = FakeAuditLog()
     today = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
     tomorrow = date(2026, 5, 11)
-    use_case = make_update_incident(
-        reader, mutator, audit_reader, audit_log, clock=lambda: today
-    )
+    use_case = make_update_incident(reader, mutator, audit_reader, audit_log, clock=lambda: today)
 
     with pytest.raises(SupervisoryDateInFuture):
         await use_case(
@@ -234,9 +230,7 @@ async def test_update_incident_supervisory_today_accepted() -> None:
     audit_reader = FakeAuditEventReader()
     audit_log = FakeAuditLog()
     today = datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
-    use_case = make_update_incident(
-        reader, mutator, audit_reader, audit_log, clock=lambda: today
-    )
+    use_case = make_update_incident(reader, mutator, audit_reader, audit_log, clock=lambda: today)
 
     refreshed = await use_case(
         public_id="AHE-2026-033",

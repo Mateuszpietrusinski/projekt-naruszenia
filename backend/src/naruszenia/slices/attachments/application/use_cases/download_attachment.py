@@ -74,8 +74,7 @@ def make_download_attachment(
         attachment = await repo.get(attachment_id, incident_id)
         if attachment is None:
             raise AttachmentNotFound(
-                f"Attachment {attachment_id} not found for incident "
-                f"{incident_public_id!r}"
+                f"Attachment {attachment_id} not found for incident {incident_public_id!r}"
             )
 
         body = await storage.read(attachment.filename_stored)

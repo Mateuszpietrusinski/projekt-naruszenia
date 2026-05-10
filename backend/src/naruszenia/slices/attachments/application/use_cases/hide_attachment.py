@@ -56,8 +56,7 @@ def make_hide_attachment(
         updated = await repo.update_hidden(attachment_id, incident_id, is_hidden)
         if updated is None:
             raise AttachmentNotFound(
-                f"Attachment {attachment_id} not found for incident "
-                f"{incident_public_id!r}"
+                f"Attachment {attachment_id} not found for incident {incident_public_id!r}"
             )
 
         await audit_log.append(

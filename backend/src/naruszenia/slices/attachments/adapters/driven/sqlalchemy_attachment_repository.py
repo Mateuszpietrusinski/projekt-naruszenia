@@ -75,18 +75,14 @@ class SqlalchemyAttachmentRepository:
         include_hidden: bool = False,
     ) -> list[Attachment]:
         """Return attachments for ``incident_id`` ordered by upload time."""
-        stmt = select(attachment_table).where(
-            attachment_table.c.incident_id == incident_id
-        )
+        stmt = select(attachment_table).where(attachment_table.c.incident_id == incident_id)
         if not include_hidden:
             stmt = stmt.where(attachment_table.c.is_hidden.is_(False))
         stmt = stmt.order_by(attachment_table.c.uploaded_at.asc())
         rows = (await self.session.execute(stmt)).mappings().all()
         return [_row_to_entity(dict(r)) for r in rows]
 
-    async def get(
-        self, attachment_id: AttachmentId, incident_id: IncidentId
-    ) -> Attachment | None:
+    async def get(self, attachment_id: AttachmentId, incident_id: IncidentId) -> Attachment | None:
         """Return the attachment iff it belongs to ``incident_id``; else ``None``."""
         stmt = select(attachment_table).where(
             attachment_table.c.id == attachment_id,
@@ -99,8 +95,10 @@ class SqlalchemyAttachmentRepository:
 
     async def count_by_incident(self, incident_id: IncidentId) -> int:
         """Return the total attachment count for ``incident_id`` (incl. hidden)."""
-        stmt = select(func.count()).select_from(attachment_table).where(
-            attachment_table.c.incident_id == incident_id
+        stmt = (
+            select(func.count())
+            .select_from(attachment_table)
+            .where(attachment_table.c.incident_id == incident_id)
         )
         result = await self.session.execute(stmt)
         return int(result.scalar_one())
