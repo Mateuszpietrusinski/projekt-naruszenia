@@ -276,8 +276,7 @@ def then_nth_call_true(bdd_ctx: dict[str, Any], n: int) -> None:
 
 @given(
     parsers.parse(
-        'environment variables NARUSZENIA_ENV "{env}" and JWT_SECRET "{secret}"'
-        " and an unknown key"
+        'environment variables NARUSZENIA_ENV "{env}" and JWT_SECRET "{secret}" and an unknown key'
     )
 )
 def given_env_with_unknown_key(
