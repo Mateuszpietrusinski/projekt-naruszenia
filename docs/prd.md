@@ -796,6 +796,73 @@ Scenario: No-DPO mode requires controller contact
 
 ---
 
+### K. Lifecycle & Anonymisation
+
+#### PRD-035 — Reporter IP is anonymised by nulling after 72 hours
+The system MUST irreversibly anonymise reporter IP addresses (both `audit_event.actor_ip` and `incident.reporter_ip`) by setting them to NULL 72 hours after the respective event or incident creation. This is enforced by a daily scheduled job (`anonymise_old_ips`). Once set to NULL, the IP remains NULL in perpetuity and is unrecoverable. This satisfies RODO Art. 4(5) definition of anonymisation (irreversible).
+
+*Source: regulacje.md §2 (72h deadline context) + RODO Art. 5 ust. 1 (data minimisation) + architektura-szkic.md §4 (A09 Security Logging) + design.md PRD-GAP-AL-04 (IP anonymisation strategy)*
+
+```gherkin
+Scenario: Reporter IP is stored at submission
+  Given a reporter submits from IP 203.0.113.42
+  When the incident is created with actor_ip = "203.0.113.42"
+  Then the audit_event row has actor_ip = "203.0.113.42" in the database
+  And the incident row has reporter_ip = "203.0.113.42" in the database
+  
+Scenario: IP is set to NULL after 72 hours
+  Given an audit_event with actor_ip = "203.0.113.42" created at "2026-05-07 10:00 UTC"
+  And an incident with reporter_ip = "203.0.113.42" created at "2026-05-07 10:00 UTC"
+  And current time is "2026-05-10 10:01 UTC" (exactly 72 hours 1 minute later)
+  When the scheduled anonymisation job runs
+  Then audit_event.actor_ip is set to NULL
+  And incident.reporter_ip is set to NULL
+  And one audit_event of type=IP_ANONYMISED is created with payload count of affected rows
+  
+Scenario: Anonymised IP remains NULL in exports
+  Given an incident > 72h with anonymised IP (NULL)
+  When admin exports via GET /api/incidents/export.csv
+  Then the CSV row for that incident shows reporter_ip as empty (NULL exported as blank)
+  And admin viewing the detail via GET /api/incidents/{id} sees reporter_ip as NULL
+@PRD-035 @backend
+```
+
+---
+
+#### PRD-036 — Admin can soft-hide attachments from view while preserving audit trail
+The system MUST allow an admin to hide an attachment from the standard list view (`GET /api/incidents/{public_id}/attachments`) without permanently deleting it. Hidden attachments remain in the database and the audit trail, making them recoverable for compliance audits. Hiding is performed via `PATCH /api/incidents/{public_id}/attachments/{attachment_id}` with body `{"is_hidden": true}`. Both hiding and un-hiding operations are audit-logged with type `ATTACHMENT_HIDDEN` or `ATTACHMENT_UNHIDDEN`.
+
+*Source: schema-formularza.md §I (attachment field block) + docs/research/architektura-szkic.md §4 (File Upload; data retention) + PRD-025 (12-month retention; deletion must be logged) + design.md PRD-GAP-AT-01 (attachment lifecycle)*
+
+```gherkin
+Scenario: Admin hides an attachment from the list
+  Given an incident AHE-2026-042 with 2 attachments
+  When PATCH /api/incidents/AHE-2026-042/attachments/{id} with {"is_hidden": true}
+  Then response is HTTP 200
+  And attachment.is_hidden is set to TRUE in the database
+  And subsequent GET /api/incidents/AHE-2026-042/attachments returns only 1 attachment (the hidden one excluded)
+  And one audit_event of type=ATTACHMENT_HIDDEN is created with the attachment metadata in payload
+  
+Scenario: Admin can unhide an attachment
+  Given a hidden attachment in incident AHE-2026-042
+  When PATCH /api/incidents/AHE-2026-042/attachments/{id} with {"is_hidden": false}
+  Then response is HTTP 200
+  And attachment.is_hidden is set to FALSE
+  And the attachment appears in the list again
+  And one audit_event of type=ATTACHMENT_UNHIDDEN is created
+  
+Scenario: Hidden attachments are still deleted by retention job
+  Given a hidden attachment created > 12 months ago
+  And the daily retention job (enforce_retention) runs
+  When the 12-month threshold is exceeded
+  Then the hidden attachment row is deleted from the database
+  And one archival_deletion_log entry records the deletion with retention_period=12_months
+  And an audit_event of type=ARCHIVAL_DELETION is written
+@PRD-036 @backend
+```
+
+---
+
 ## Non-Functional Requirements
 
 ### NFR-001 — API Performance
@@ -868,6 +935,8 @@ All user-facing text, form labels, error messages, and helptext MUST be in Polis
 | PRD-023 | Internal breach register (Art. 33 ust. 5) | regulacje.md §4; schema-formularza.md | backend | kernel, admin-review |
 | PRD-024 | WCAG 2.1 AA accessibility | schema-formularza.md §4 | frontend | incident-intake, admin-review |
 | PRD-025 | Data retention policy (12 months) | RODO Art. 5; conventions.md | backend | kernel |
+| PRD-035 | Reporter IP anonymised by nulling after 72h | regulacje.md §2; RODO Art. 5; architektura-szkic.md §4 | backend | audit-log |
+| PRD-036 | Admin soft-hides attachments (not delete) | schema-formularza.md §I; architektura-szkic.md §4; PRD-025 | backend | attachments |
 
 ---
 
@@ -888,5 +957,5 @@ All user-facing text, form labels, error messages, and helptext MUST be in Polis
 ---
 
 **Last updated:** 2026-05-10  
-**Version:** 1.0 — Live  
-**Status:** All 25 PRDs defined; acceptance tests in progress.
+**Version:** 1.1 — Live  
+**Status:** All 36 PRDs defined (including PRD-035, PRD-036); acceptance tests in progress.

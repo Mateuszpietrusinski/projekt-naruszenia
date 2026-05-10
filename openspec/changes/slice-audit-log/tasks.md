@@ -265,4 +265,5 @@ Run `/precommit` after each group of checkboxes.
 - [ ] Run `uv run pytest -m bdd -k audit_log` — all 14 BDD scenarios pass
 - [ ] Run `uv run pytest -m acceptance -k audit_log` — acceptance test passes
 - [ ] Run `uv run python scripts/check_acceptance_coverage.py` — PRD-016, PRD-019, PRD-020, PRD-025 covered; no orphans or dangling references
-- [ ] File new PRD entries for PRD-GAP-AL-01 through PRD-GAP-AL-04 (see proposal.md "PRD gaps flagged") if the DPO use-case is confirmed before archiving
+- [ ] File new PRD entries for PRD-GAP-AL-01 through PRD-GAP-AL-03 (see proposal.md "PRD gaps flagged") if the DPO use-case is confirmed before archiving
+  - Note: PRD-GAP-AL-04 closed by PRD-035 (IP anonymisation strategy = NULL)

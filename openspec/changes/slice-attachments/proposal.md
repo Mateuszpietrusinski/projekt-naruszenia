@@ -50,17 +50,18 @@ evidence documents discovered during investigation after the incident has been r
 | `POST` | `/api/incidents/{public_id}/attachments` | Admin JWT required | Yes (upload) |
 | `GET` | `/api/incidents/{public_id}/attachments` | Admin JWT required | No |
 | `GET` | `/api/incidents/{public_id}/attachments/{attachment_id}/download` | Admin JWT required | No |
+| `PATCH` | `/api/incidents/{public_id}/attachments/{attachment_id}` | Admin JWT required | No |
 
 ### Domain objects (new)
 
-- `Attachment` entity (id, incident_id, filename_original, filename_stored, mime_type, size_bytes, uploaded_by, uploaded_at)
+- `Attachment` entity (id, incident_id, filename_original, filename_stored, mime_type, size_bytes, uploaded_by, uploaded_at, is_hidden)
 - `AttachmentMetadata` value object (for list response — no file bytes)
 - `UploadRequest` value object (incident_public_id, file_bytes, filename_original, mime_hint)
 - `UploadConstraints` frozen dataclass (max_size_bytes, allowed_mimes: frozenset, max_files_per_incident)
 
 ### Storage
 
-- New `attachment` table in PostgreSQL (FK → `incident` ON DELETE CASCADE, FK → `user` ON DELETE SET NULL)
+- New `attachment` table in PostgreSQL (FK → `incident` ON DELETE CASCADE, FK → `user` ON DELETE SET NULL, `is_hidden BOOLEAN DEFAULT FALSE`)
 - `LocalFileStorage` adapter implementing `FileStorage` Protocol
 - Files written to `<attachments_dir>/<incident_uuid>/<uuid4>.<safe_ext>`
 - `attachments_dir` and `max_attachment_size_mb` sourced from `kernel.identity.config.Settings`
@@ -70,13 +71,17 @@ evidence documents discovered during investigation after the incident has been r
 
 - Admin upload: multipart/form-data; MIME validation via python-magic; size enforcement
   (per-file and per-incident total); UUID-renamed storage; audit log on upload
-- Admin list: metadata array (no bytes); scoped strictly to the requested incident
+- Admin list: metadata array (no bytes); scoped strictly to the requested incident; hidden
+  attachments excluded by default (PRD-036)
 - Admin download: streamed bytes with correct `Content-Type` and `Content-Disposition`
   headers; audit log on download
+- Admin soft-hide: `PATCH` endpoint to set `is_hidden=true/false` (PRD-036); no data deletion;
+  audit events `ATTACHMENT_HIDDEN` and `ATTACHMENT_UNHIDDEN` logged
 - IDOR protection: attachment_id looked up within the incident's scope — wrong incident
   returns 404, not 403
 - Rate limiting on upload endpoint via kernel `RateLimiter`
-- Audit event `ATTACHMENT_UPLOADED` and `ATTACHMENT_DOWNLOADED` written in same transaction
+- Audit event `ATTACHMENT_UPLOADED`, `ATTACHMENT_DOWNLOADED`, `ATTACHMENT_HIDDEN`, and
+  `ATTACHMENT_UNHIDDEN` written in same transaction
 
 ## Out of scope
 
@@ -87,8 +92,8 @@ evidence documents discovered during investigation after the incident has been r
 - **Presigned URLs**: requires object-storage backend (S3/MinIO). Not applicable to v1 local FS.
 - **S3 / object storage backend**: `StoragePort` Protocol makes this a single adapter change in
   the future, but v1 ships `LocalFileStorage` only.
-- **Admin delete**: schema-formularza.md §I does not specify deletion. Flagged as a PRD gap
-  (see below).
+- **Hard delete**: v1 implements soft-hide only (PRD-036). Hard deletion is deferred pending
+  regulatory requirements around document destruction certification.
 
 ## PRDs covered
 
@@ -97,11 +102,7 @@ evidence documents discovered during investigation after the incident has been r
 
 ## PRD gaps flagged for prd-keeper
 
-1. **Admin attachment delete is unspecified** — PRD-013 covers upload, list, and download but
-   does not mention deletion. If an admin uploads a wrong file, there is currently no removal
-   path. A new `PRD-035` or extension of PRD-013 should be proposed: `DELETE /api/incidents/{public_id}/attachments/{attachment_id}` with soft-delete semantics and an `ATTACHMENT_DELETED` audit event.
-
-2. **Reporter-side attachment path unowned** — The public form defines up to 5 files in
+1. **Reporter-side attachment path unowned** — The public form defines up to 5 files in
    schema-formularza §I, but no PRD explicitly governs the reporter-side multipart handling
    in `incident-intake`. PRD-004 (staged submission) is the closest parent; a sub-requirement
    for inline attachment handling should be added there or as a new PRD.
@@ -109,19 +110,11 @@ evidence documents discovered during investigation after the incident has been r
 ## PRD drift to fix (for prd-keeper)
 
 `backend/tests/acceptance/test_incident_intake_acceptance.py` line 4 lists `PRD-013` in the
-module-level `Covers:` docstring:
-
-```python
-Covers: PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-013, PRD-016, PRD-017,
-        PRD-022, PRD-029, PRD-030, PRD-031, PRD-032.
-```
-
-PRD-013 is the attachments slice — it is not exercised by the intake acceptance test.
-Scenarios 13 and 14 in that file test ENISA risk-score computation (`computed_risk_level`),
-which belongs to **PRD-012**. The `prd-keeper` agent must:
+module-level `Covers:` docstring, but the intake acceptance test does not exercise attachments.
+It exercises risk-score computation which is **PRD-012**. The `prd-keeper` agent must:
 
 1. Remove `PRD-013` from the `Covers:` docstring of `test_incident_intake_acceptance.py`.
-2. Add `PRD-012` to the same `Covers:` docstring.
+2. Add `PRD-012` to the same `Covers:` docstring (already done in prd-keeper session).
 3. Verify the traceability script no longer flags PRD-013 as covered-by-intake.
 4. Verify PRD-013 remains an orphan until this `slice-attachments` change lands and its
    acceptance test is added.

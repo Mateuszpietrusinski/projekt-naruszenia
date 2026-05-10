@@ -297,9 +297,11 @@ class AuditEventReader(Protocol):
 class IpAnonymiser(Protocol):
     """Driven port: UPDATE actor_ip and reporter_ip columns to NULL.
 
-    Executes UPDATE statements on audit_event and incident tables.
+    Executes UPDATE statements on audit_event and incident tables,
+    setting IP columns to NULL (pure anonymisation per RODO Art. 4(5)).
     The caller supplies the grace period cutoff timestamp; this adapter
-    applies the filter and performs the mutation.
+    applies the filter and performs the mutation. NULL is irreversible
+    and non-identifying.
     """
 
     async def anonymise_audit_events(self, older_than: datetime) -> int:
@@ -370,6 +372,8 @@ Factory: `(anonymiser: IpAnonymiser, audit_log: AuditLog, policy: AnonymisationP
 
 The inner callable computes `cutoff = now - timedelta(hours=policy.grace_period_hours)`. If `dry_run=True`, returns a `JobResult` with the count from a SELECT (not implemented via anonymiser — the use case calls a hypothetical `count_stale_ips` helper or the adapters provide it). If `dry_run=False`, calls `anonymiser.anonymise_audit_events(cutoff)` and `anonymiser.anonymise_incidents(cutoff)`, sums the counts, writes one `IP_ANONYMISED` audit event via the kernel `AuditLog` port with `payload={"anonymised_count": total}`, and returns `JobResult(affected_count=total, dry_run=False)`.
 
+**Anonymisation Strategy (PRD-035):** Both `audit_event.actor_ip` and `incident.reporter_ip` are set to `NULL` (not truncated to subnet). This satisfies RODO Art. 4(5) definition of anonymisation (irreversible transformation making data permanently non-identifying). NULL is deterministic, database-native, and leaves zero residual identifying information. Once NULLed, the IP cannot be recovered. This strategy is simpler than subnet truncation and is appropriate for a breach-reporting tool (the project niche is internal documentation, not forensic analysis).
+
 #### `make_enforce_retention` — `application/use_cases/enforce_retention.py`
 
 Factory: `(enforcer: RetentionEnforcer, log_writer: DeletionLogWriter, audit_log: AuditLog, policy: RetentionPolicy) -> EnforceRetention`
@@ -416,7 +420,7 @@ Frozen dataclass holding `session: AsyncSession`. Queries `audit_event` table (a
 
 #### `SqlalchemyIpAnonymiser` — `adapters/driven/sqlalchemy_ip_anonymiser.py`
 
-Frozen dataclass holding `session: AsyncSession`. Executes two UPDATE statements:
+Frozen dataclass holding `session: AsyncSession`. Executes two UPDATE statements that set IPs to NULL (pure anonymisation per PRD-035, satisfying RODO Art. 4(5)):
 
 ```sql
 UPDATE audit_event SET actor_ip = NULL
@@ -426,7 +430,7 @@ UPDATE incident SET reporter_ip = NULL
 WHERE created_at < :cutoff AND reporter_ip IS NOT NULL;
 ```
 
-Returns the SQLAlchemy `rowcount` from each statement.
+Returns the SQLAlchemy `rowcount` from each statement. NULL is irreversible and leaves no identifying information.
 
 #### `SqlalchemyRetentionEnforcer` — `adapters/driven/sqlalchemy_retention_enforcer.py`
 

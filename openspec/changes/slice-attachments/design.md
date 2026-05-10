@@ -13,18 +13,19 @@ backend/src/naruszenia/slices/attachments/
 ├── domain/
 │   ├── entities.py          # Attachment
 │   ├── value_objects.py     # AttachmentMetadata, UploadRequest, UploadConstraints
-│   ├── events.py            # AttachmentUploaded, AttachmentDownloaded
+│   ├── events.py            # AttachmentUploaded, AttachmentDownloaded, AttachmentHidden, AttachmentUnhidden
 │   └── exceptions.py        # IncidentNotFound, AttachmentNotFound, FileTooLarge,
 │                            #   MimeNotAllowed, TooManyAttachments
 ├── application/
 │   ├── ports/
-│   │   ├── driving.py       # UploadAttachment, ListAttachments, DownloadAttachment
+│   │   ├── driving.py       # UploadAttachment, ListAttachments, DownloadAttachment, HideAttachment
 │   │   └── driven.py        # AttachmentRepository, FileStorage, MimeValidator,
 │   │                        #   AuditLog, Clock, IncidentLookup
 │   └── use_cases/
 │       ├── upload_attachment.py
 │       ├── list_attachments.py
-│       └── download_attachment.py
+│       ├── download_attachment.py
+│       └── hide_attachment.py
 └── adapters/
     ├── driving/
     │   └── http_attachments.py   # FastAPI router — 3 endpoints
@@ -58,6 +59,7 @@ class Attachment:
     Stores metadata only; bytes live in FileStorage identified by filename_stored.
     `filename_stored` is a UUID4 + safe extension string — never the original name.
     `uploaded_by` is None when the admin account was deleted (ON DELETE SET NULL).
+    `is_hidden` allows soft-hide (admin removes from list view without deletion).
     """
     id: AttachmentId           # UUID alias
     incident_id: IncidentId    # UUID alias
@@ -67,6 +69,7 @@ class Attachment:
     size_bytes: int
     uploaded_by: AdminId | None
     uploaded_at: Timestamp
+    is_hidden: bool = False    # Soft-hide flag; still exists in DB (PRD-036)
 ```
 
 ### `AttachmentMetadata` (value object — list response projection)
@@ -144,6 +147,17 @@ class DownloadAttachment(Protocol):
         actor_id: AdminId,
         actor_ip: str,
     ) -> tuple[bytes, str]: ...
+
+class HideAttachment(Protocol):
+    """Update an attachment's is_hidden flag (PRD-036). Returns updated metadata."""
+    async def __call__(
+        self,
+        incident_public_id: str,
+        attachment_id: AttachmentId,
+        is_hidden: bool,
+        actor_id: AdminId,
+        actor_ip: str,
+    ) -> AttachmentMetadata: ...
 ```
 
 ### Driven ports (`application/ports/driven.py`)
@@ -192,7 +206,7 @@ class IncidentLookup(Protocol):
 
 ### Driving: HTTP router (`adapters/driving/http_attachments.py`)
 
-Three FastAPI route functions on an `APIRouter(prefix="/api/incidents")`:
+Four FastAPI route functions on an `APIRouter(prefix="/api/incidents")`:
 
 **POST `/{public_id}/attachments`**
 - Dependency: `AdminAuthDependency` (validates JWT, extracts `actor_id`, `actor_ip`)
@@ -205,7 +219,7 @@ Three FastAPI route functions on an `APIRouter(prefix="/api/incidents")`:
 
 **GET `/{public_id}/attachments`**
 - Dependency: `AdminAuthDependency`
-- Calls `ListAttachments` use case
+- Calls `ListAttachments` use case (filters out `is_hidden=true` by default per PRD-036)
 - Returns `200` with `list[AttachmentMetadataResponse]`
 
 **GET `/{public_id}/attachments/{attachment_id}/download`**
@@ -215,6 +229,13 @@ Three FastAPI route functions on an `APIRouter(prefix="/api/incidents")`:
   - `Content-Type: <detected_mime_type>`
   - `Content-Disposition: attachment; filename="<filename_original>"` (RFC 5987 encoded)
   - Avoids `inline` disposition to prevent browser execution of HTML/SVG uploads
+
+**PATCH `/{public_id}/attachments/{attachment_id}`** (PRD-036)
+- Dependency: `AdminAuthDependency`
+- Body: `HideAttachmentRequest` with `is_hidden: bool` field
+- Calls `HideAttachment` use case
+- Returns `200` with updated `AttachmentMetadataResponse`
+- Emits either `ATTACHMENT_HIDDEN` or `ATTACHMENT_UNHIDDEN` audit event based on the new state
 
 ### Driven: SQLAlchemy (`adapters/driven/sqlalchemy_attachment_repository.py`)
 
@@ -251,11 +272,13 @@ CREATE TABLE attachment (
     mime_type         TEXT        NOT NULL,
     size_bytes        BIGINT      NOT NULL CHECK (size_bytes > 0),
     uploaded_by       UUID        REFERENCES "user"(id) ON DELETE SET NULL,
-    uploaded_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+    uploaded_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    is_hidden         BOOLEAN     NOT NULL DEFAULT FALSE  -- Soft-hide flag (PRD-036)
 );
 
 CREATE INDEX idx_attachment_incident_id  ON attachment(incident_id);
 CREATE INDEX idx_attachment_uploaded_at  ON attachment(uploaded_at DESC);
+CREATE INDEX idx_attachment_hidden       ON attachment(is_hidden);
 ```
 
 Alembic migration: `backend/alembic/versions/<timestamp>_add_attachment_table.py`
@@ -294,8 +317,10 @@ allowed-list membership is tested.
 |---|---|---|
 | `ATTACHMENT_UPLOADED` | Successful upload | `attachment_id`, `filename_original`, `mime_type`, `size_bytes`, `incident_public_id` |
 | `ATTACHMENT_DOWNLOADED` | Successful download | `attachment_id`, `filename_original`, `incident_public_id` |
+| `ATTACHMENT_HIDDEN` | Admin sets is_hidden=true via PATCH | `attachment_id`, `filename_original`, `incident_public_id` |
+| `ATTACHMENT_UNHIDDEN` | Admin sets is_hidden=false via PATCH | `attachment_id`, `filename_original`, `incident_public_id` |
 
-Both events are written in the same database transaction as the action. Neither is
+All events are written in the same database transaction as the action. Neither is
 written on failure (a failed upload leaves no partial row and no audit entry).
 
 ---
