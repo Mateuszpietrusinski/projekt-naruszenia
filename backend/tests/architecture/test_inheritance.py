@@ -79,9 +79,46 @@ def _base_name(node: ast.expr) -> str:
     return "<?>"
 
 
+def _collect_user_exception_classes() -> set[str]:
+    """Return the set of source-defined classes that derive from ``Exception``.
+
+    Walks the tree once to find every ``class X(<Exception-family>):``
+    declaration. The result lets the main pass permit subclasses of these
+    user-defined exceptions (e.g. domain-specific error hierarchies in a
+    slice's ``domain/exceptions.py``).
+    """
+    exception_family = {
+        "Exception",
+        "ValueError",
+        "RuntimeError",
+        "TypeError",
+        "LookupError",
+        "KeyError",
+    }
+    found: set[str] = set()
+    # Repeat until fixpoint so multi-step chains are captured.
+    while True:
+        added = False
+        for path in _iter_python_files(SRC_ROOT):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.ClassDef) or not node.bases:
+                    continue
+                if node.name in found:
+                    continue
+                base_names = {_base_name(b) for b in node.bases}
+                if base_names & (exception_family | found):
+                    found.add(node.name)
+                    added = True
+        if not added:
+            break
+    return found
+
+
 @pytest.mark.architecture
 def test_only_allowlist_inheritance() -> None:
     """Find every ``class X(Y):`` and fail if Y is outside the allowlist."""
+    user_exceptions = _collect_user_exception_classes()
     violations: list[tuple[str, str, str]] = []
 
     for path in _iter_python_files(SRC_ROOT):
@@ -105,6 +142,11 @@ def test_only_allowlist_inheritance() -> None:
                 # are explicitly allowed (frozen dataclasses extending the
                 # cross-slice event marker).
                 if name == "DomainEvent":
+                    continue
+                # User-defined exception classes (anything that transitively
+                # inherits from Exception) may be subclassed for richer
+                # domain-error hierarchies.
+                if name in user_exceptions:
                     continue
                 violations.append((str(path.relative_to(SRC_ROOT.parent)), node.name, name))
 

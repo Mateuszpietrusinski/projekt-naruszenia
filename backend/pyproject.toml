@@ -13,6 +13,7 @@ dependencies = [
     "uvicorn[standard]>=0.32",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
+    "email-validator>=2.2",
     "sqlalchemy>=2.0.36",
     "asyncpg>=0.30",
     "alembic>=1.14",
@@ -121,6 +122,11 @@ convention = "google"
 "src/naruszenia/app/cli.py" = ["D"]
 "src/naruszenia/__init__.py" = ["D"]
 "**/__init__.py" = ["D104"]
+# Domain-exception names follow a "<Condition>" pattern (e.g. DelayJustificationMissing)
+# rather than the generic "<Condition>Error". The base class IncidentValidationError
+# / equivalents preserve the Error suffix per N818; subclasses are deliberately
+# named for readability per each slice's design.md.
+"**/domain/exceptions.py" = ["N818"]
 
 [tool.ruff.format]
 quote-style = "double"
