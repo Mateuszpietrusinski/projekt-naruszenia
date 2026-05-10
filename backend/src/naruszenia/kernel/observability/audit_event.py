@@ -37,6 +37,7 @@ class AuditEventType(StrEnum):
     EXPORT_CSV = "EXPORT_CSV"
     EXPORT_PDF = "EXPORT_PDF"
     IP_ANONYMISED = "IP_ANONYMISED"
+    ARCHIVAL_DELETION = "ARCHIVAL_DELETION"
 
 
 def _utc_now() -> datetime:
