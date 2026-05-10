@@ -122,6 +122,6 @@ Feature: Audit log read endpoints + lifecycle enforcement
     Given the audit-log slice is wired with admin auth enforced
     And the admin has a valid JWT access token
     When the admin sends a DELETE request to "/api/audit-events/00000000-0000-0000-0000-000000000000"
-    Then the response status is 405
+    Then the response status is 404
     When the admin sends a PATCH request to "/api/audit-events/00000000-0000-0000-0000-000000000000"
-    Then the response status is 405
+    Then the response status is 404

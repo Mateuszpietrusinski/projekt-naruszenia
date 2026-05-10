@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -31,6 +31,15 @@ from naruszenia.slices.audit_log.domain.exceptions import AuditFilterValidationE
 from naruszenia.slices.audit_log.domain.value_objects import AuditFilter
 
 __all__ = ["AuditLogDependencies", "build_audit_log_router"]
+
+
+def _ensure_utc(value: datetime | None) -> datetime | None:
+    """Attach UTC tzinfo to naive datetimes parsed from query params."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
 
 
 @dataclass(frozen=True)
@@ -93,8 +102,8 @@ def build_audit_log_router(deps: AuditLogDependencies) -> APIRouter:
             event_type=event_type,
             incident_id=incident_id,
             actor_id=actor_id,
-            date_from=date_from,
-            date_to=date_to,
+            date_from=_ensure_utc(date_from),
+            date_to=_ensure_utc(date_to),
             limit=limit,
             offset=offset,
         )

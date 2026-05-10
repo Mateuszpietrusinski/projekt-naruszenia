@@ -14,6 +14,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from naruszenia.slices.audit_log.adapters.driven._incident_table import (
+    incident_table_proxy,
+)
 from naruszenia.slices.audit_log.adapters.driven.sqlalchemy_audit_event_reader import (
     SqlalchemyAuditEventReader,
 )
@@ -27,9 +30,6 @@ from naruszenia.slices.audit_log.adapters.driven.sqlalchemy_retention_enforcer i
     SqlalchemyRetentionEnforcer,
 )
 from naruszenia.slices.audit_log.adapters.driven.utc_clock import UtcClock
-from naruszenia.slices.audit_log.adapters.driven._incident_table import (
-    incident_table_proxy,
-)
 from naruszenia.slices.audit_log.domain.value_objects import (
     AuditFilter,
     DeletionLogEntry,

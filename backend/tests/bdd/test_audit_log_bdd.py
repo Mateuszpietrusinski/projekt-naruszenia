@@ -365,21 +365,18 @@ def then_no_audit_event(bdd_ctx: dict[str, Any]) -> None:
 
 
 @given(
-    parsers.parse(
-        "the retention job has {a:d} old audit_event rows and {b:d} old incident rows",
+    parsers.re(
+        r"the retention job has (?P<a>\d+) old audit_event rows? "
+        r"and (?P<b>\d+) old incident rows?",
     ),
 )
-@given(
-    parsers.parse(
-        "the retention job has {a:d} old audit_event row and {b:d} old incident row",
-    ),
-)
-def given_retention_counts(bdd_ctx: dict[str, Any], a: int, b: int) -> None:
+def given_retention_counts(bdd_ctx: dict[str, Any], a: str, b: str) -> None:
+    a_int, b_int = int(a), int(b)
     enforcer = FakeRetentionEnforcer(
-        audit_to_delete=a,
-        incident_to_delete=b,
-        audit_old_count=a,
-        incident_old_count=b,
+        audit_to_delete=a_int,
+        incident_to_delete=b_int,
+        audit_old_count=a_int,
+        incident_old_count=b_int,
     )
     bdd_ctx["enforcer"] = enforcer
     bdd_ctx["log_writer"] = FakeDeletionLogWriter()
