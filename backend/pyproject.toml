@@ -1,0 +1,161 @@
+[project]
+name = "naruszenia"
+version = "0.1.0"
+description = "System zgłaszania naruszeń bezpieczeństwa danych — backend"
+readme = "../README.md"
+requires-python = ">=3.12"
+authors = [
+    { name = "Mateusz Pietrusiński", email = "2593612@gmail.com" },
+    { name = "Arleta Jędrzejczak" },
+]
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "bcrypt>=4.2",
+    "pyjwt>=2.10",
+    "python-multipart>=0.0.20",
+    "python-magic>=0.4.27",
+    "slowapi>=0.1.9",
+    "httpx>=0.28",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "import-linter>=2.1",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "types-pyjwt",
+]
+
+[project.scripts]
+naruszenia = "naruszenia.app.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/naruszenia"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "import-linter>=2.1",
+    "ruff>=0.8",
+    "mypy>=1.13",
+]
+
+# ---------------------------------------------------------------------------
+# pytest
+# ---------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+asyncio_mode = "auto"
+markers = [
+    "architecture: enforces architectural rules (dependency graph, inheritance)",
+    "integration: hits real external systems (Postgres, filesystem)",
+    "acceptance: end-to-end story tied to a PRD-### requirement",
+]
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning:pydantic.*",
+]
+
+# ---------------------------------------------------------------------------
+# ruff
+# ---------------------------------------------------------------------------
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W",      # pycodestyle + pyflakes
+    "I",                # isort
+    "N",                # pep8-naming
+    "UP",               # pyupgrade
+    "B",                # bugbear
+    "S",                # flake8-bandit (security)
+    "RUF",              # ruff-specific
+    "SIM",              # flake8-simplify
+    "ARG",              # unused args
+    "PTH",              # use pathlib
+]
+ignore = [
+    "S101",             # asserts allowed in tests
+    "E501",             # line length handled by formatter
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ARG"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# ---------------------------------------------------------------------------
+# mypy
+# ---------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = false
+
+[[tool.mypy.overrides]]
+module = ["magic.*", "slowapi.*"]
+ignore_missing_imports = true
+
+# ---------------------------------------------------------------------------
+# import-linter contracts
+# ---------------------------------------------------------------------------
+[tool.importlinter]
+root_packages = ["naruszenia"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Slices may not import each other"
+type = "independence"
+modules = [
+    "naruszenia.slices.*",
+]
+
+[[tool.importlinter.contracts]]
+name = "Slices may not import the composition root"
+type = "forbidden"
+source_modules = ["naruszenia.slices"]
+forbidden_modules = ["naruszenia.app"]
+
+[[tool.importlinter.contracts]]
+name = "Kernel may not import slices or composition root"
+type = "forbidden"
+source_modules = ["naruszenia.kernel"]
+forbidden_modules = [
+    "naruszenia.slices",
+    "naruszenia.app",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain layer is pure"
+type = "forbidden"
+source_modules = ["naruszenia.slices.*.domain"]
+forbidden_modules = [
+    "fastapi",
+    "sqlalchemy",
+    "httpx",
+    "pydantic_settings",
+    "uvicorn",
+]

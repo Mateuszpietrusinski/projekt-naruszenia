@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.eggs/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+
+# uv
+.uv/
+
+# Node / frontend
+node_modules/
+dist/
+build/
+.vite/
+*.local
+.eslintcache
+coverage/
+.turbo/
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Database
+*.sqlite
+*.sqlite3
+*.db
+postgres_data/
+
+# Attachments / uploads (local volumes)
+data/
+uploads/
+
+# Build artifacts
+*.log
+*.pid
+
+# Claude Code transient
+.claude/projects/
+.claude/sessions/
