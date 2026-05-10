@@ -1,6 +1,7 @@
 """Acceptance test for the incident-intake slice.
 
-Covers: PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-013, PRD-016, PRD-017.
+Covers: PRD-001, PRD-002, PRD-003, PRD-004, PRD-005, PRD-013, PRD-016, PRD-017,
+        PRD-022, PRD-029, PRD-030, PRD-031, PRD-032.
 
 Exercises the full HTTP → use case → repository → event-publisher chain
 against in-memory fakes. A real-DB integration test (Group 7 of
