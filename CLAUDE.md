@@ -84,6 +84,9 @@ Full strategy: [docs/testing-strategy.md](docs/testing-strategy.md).
 | `schema-formularza.md` | 50+ field schema across sections A-J + 10 enums + mapping to Art. 33 (3) lit. a-d |
 | `benchmarks.md` | UODO/ICO/CNIL/OneTrust/Archer/DFIR-IRIS comparison + 3 inspirations + 3 anti-patterns + project niche |
 | `architektura-szkic.md` | Initial stack/architecture sketch (FastAPI + React + Postgres + Docker) — superseded where conflict with this CLAUDE.md, but still source of truth for non-architectural decisions (OWASP coverage, weekly plan, demo scenarios) |
+| `2026-ui-trends.md` | 2026 design landscape — OKLCH, fonts (Inter/IBM Plex/Noto; GDPR no-CDN), Tailwind v4 tokens, motion + reduced-motion, WCAG 2.2 + APCA + forced-colors, anti-patterns |
+| `2026-ui-competitive.md` | UI benchmarks — GOV.UK / USDS / CNIL / ICO / UODO / OneTrust / Vanta / Linear / Stripe / Cal.com / PostHog; positioning options for civic-trust feel |
+| `2026-ui-accessibility.md` | Accessibility deep-dive for stressed-reporter + older-DPO personas — focus indicators, target sizes, Polish diacritics, AltGr keyboard conflict, dark patterns to avoid |
 
 Every OpenSpec change MUST cite the research file(s) it implements. The agents check this — proposals without citations are rejected.
 
