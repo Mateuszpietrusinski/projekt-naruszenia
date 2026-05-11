@@ -62,3 +62,4 @@ uploads/
 # Claude Code transient
 .claude/projects/
 .claude/sessions/
+.claude/worktrees/
