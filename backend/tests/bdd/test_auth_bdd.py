@@ -8,9 +8,11 @@ preserves cookies between requests so refresh / logout flows can chain.
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import json
 import uuid
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
@@ -25,6 +27,7 @@ from naruszenia.kernel.security.tokens import JwtConfig, JwtIssuer
 from naruszenia.kernel.shared_kernel.types import Email, Timestamp, UserId
 from naruszenia.slices.auth.adapters.driving.http import (
     REFRESH_COOKIE_NAME,
+    AuthConfig,
     AuthDependencies,
     build_auth_router,
 )
@@ -103,6 +106,55 @@ class _FakeAuditLog:
 
     async def append(self, entry: AuditEntry) -> None:
         self.entries.append(entry)
+
+
+@dataclass
+class _FakeLimiter:
+    """Synchronous slowapi-shaped fake mirroring the intake-slice pattern.
+
+    Tracks request counts per ``x-test-ip`` header (TestClient cannot easily
+    spoof ``request.client.host``). When the cap is exceeded it raises an
+    ``HTTPException`` whose body matches the production
+    ``{"detail":"rate_limited"}`` envelope and carries a ``Retry-After``
+    header — the BDD scenarios assert on that contract.
+    """
+
+    cap_per_minute: int
+    counters: dict[str, int] = field(default_factory=dict)
+    last_limit_string: str | None = None
+
+    def limit(self, limit_string: str) -> Any:
+        self.last_limit_string = limit_string
+
+        def decorator(fn: Any) -> Any:
+            @functools.wraps(fn)
+            async def wrapped(*args: Any, **kwargs: Any) -> Any:
+                from fastapi import HTTPException, Request
+
+                request: Request | None = None
+                for arg in args:
+                    if isinstance(arg, Request):
+                        request = arg
+                        break
+                if request is None:
+                    request = kwargs.get("request")
+                if request is None:
+                    return await fn(*args, **kwargs)
+                ip = request.headers.get("x-test-ip") or (
+                    request.client.host if request.client else "unknown"
+                )
+                self.counters[ip] = self.counters.get(ip, 0) + 1
+                if self.counters[ip] > self.cap_per_minute:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="rate_limited",
+                        headers={"Retry-After": "60"},
+                    )
+                return await fn(*args, **kwargs)
+
+            return wrapped
+
+        return decorator
 
 
 # ---------------------------------------------------------------------------
@@ -244,6 +296,61 @@ def given_prior_login_requests(bdd_ctx: dict[str, Any], n: int) -> None:
     bdd_ctx["prior_login_count"] = n
 
 
+@given(parsers.parse("the auth endpoint is rebuilt with a fake limiter capped at {cap:d}"))
+def given_auth_with_fake_limiter(bdd_ctx: dict[str, Any], cap: int) -> None:
+    """Rebuild the FastAPI app, wiring a synchronous fake limiter.
+
+    The fake counts requests by ``x-test-ip`` header and 429s above the cap,
+    mirroring the slowapi contract the production composition root wires.
+    Recreates the use cases against the same fakes so the existing
+    ``bdd_ctx["audit_log"]`` and friends remain authoritative.
+    """
+    limiter = _FakeLimiter(cap_per_minute=cap)
+    jwt_config: JwtConfig = bdd_ctx["jwt_config"]
+    jwt_issuer: JwtIssuer = bdd_ctx["jwt_issuer"]
+    user_repo: _FakeAdminUserRepository = bdd_ctx["user_repo"]
+    token_store: _FakeRefreshTokenStore = bdd_ctx["token_store"]
+    audit_log: _FakeAuditLog = bdd_ctx["audit_log"]
+
+    from naruszenia.slices.auth.application.use_cases.login import make_login
+    from naruszenia.slices.auth.application.use_cases.logout import make_logout
+    from naruszenia.slices.auth.application.use_cases.refresh import (
+        make_refresh_access_token,
+    )
+
+    deps = AuthDependencies(
+        login=make_login(
+            user_repo=user_repo,
+            token_store=token_store,
+            audit_log=audit_log,
+            jwt_issuer=jwt_issuer,
+            access_ttl_seconds=900,
+        ),
+        refresh=make_refresh_access_token(
+            token_store=token_store,
+            audit_log=audit_log,
+            jwt_issuer=jwt_issuer,
+            jwt_config=jwt_config,
+            access_ttl_seconds=900,
+        ),
+        logout=make_logout(
+            token_store=token_store,
+            audit_log=audit_log,
+            jwt_config=jwt_config,
+        ),
+    )
+    app = FastAPI()
+    app.include_router(
+        build_auth_router(
+            deps,
+            config=AuthConfig(login_rate_limit_per_minute=cap),
+            limiter=limiter,
+        )
+    )
+    bdd_ctx["limiter"] = limiter
+    bdd_ctx["client"] = TestClient(app, base_url="https://test")
+
+
 # ---------------------------------------------------------------------------
 # When steps
 # ---------------------------------------------------------------------------
@@ -306,6 +413,39 @@ def when_post_logout_no_cookie(bdd_ctx: dict[str, Any]) -> None:
     client: TestClient = bdd_ctx["client"]
     resp = client.post("/api/auth/logout")
     bdd_ctx["response"] = resp
+
+
+@when(parsers.parse('the client posts login {n:d} times from IP "{ip}"'))
+def when_post_login_n_times(bdd_ctx: dict[str, Any], n: int, ip: str) -> None:
+    client: TestClient = bdd_ctx["client"]
+    email: str = bdd_ctx.get("seeded_email", "alice@example.com")
+    responses = []
+    for _ in range(n):
+        responses.append(
+            client.post(
+                "/api/auth/login",
+                json={"email": email, "password": "Sup3rS3cret!"},
+                headers={"x-test-ip": ip},
+            )
+        )
+    bdd_ctx["responses"] = responses
+    bdd_ctx["response"] = responses[-1]
+
+
+@when(parsers.parse('the client posts login once more from IP "{ip}"'))
+def when_post_login_once_more(bdd_ctx: dict[str, Any], ip: str) -> None:
+    client: TestClient = bdd_ctx["client"]
+    email: str = bdd_ctx.get("seeded_email", "alice@example.com")
+    bdd_ctx["response"] = client.post(
+        "/api/auth/login",
+        json={"email": email, "password": "Sup3rS3cret!"},
+        headers={"x-test-ip": ip},
+    )
+
+
+@when(parsers.parse('the client posts login once from IP "{ip}"'))
+def when_post_login_once_from_ip(bdd_ctx: dict[str, Any], ip: str) -> None:
+    when_post_login_once_more(bdd_ctx, ip)
 
 
 @when("a 6th login request arrives from the same IP")
@@ -526,3 +666,25 @@ def then_body_locates_forbidden(bdd_ctx: dict[str, Any], field: str) -> None:
     errors = body.get("detail", [])
     locations = [".".join(str(p) for p in e.get("loc", [])) for e in errors]
     assert any(field in loc for loc in locations), locations
+
+
+@then(parsers.parse("all {n:d} responses have status {code:d}"))
+def then_all_responses_status(bdd_ctx: dict[str, Any], n: int, code: int) -> None:
+    responses = bdd_ctx["responses"]
+    assert len(responses) == n
+    for r in responses:
+        assert r.status_code == code, r.text
+
+
+@then(
+    parsers.parse("the auth router carries a per-route rate-limit decorator at {cap:d} per minute")
+)
+def then_limit_decorator_recorded(bdd_ctx: dict[str, Any], cap: int) -> None:
+    """Assert the limiter was invoked with the expected limit string.
+
+    The fake records the last ``limit_string`` it saw; finding it confirms
+    the auth router applied the decorator (in dev as in prod — the fake is
+    wired unconditionally here, matching the composition root's contract).
+    """
+    limiter: _FakeLimiter = bdd_ctx["limiter"]
+    assert limiter.last_limit_string == f"{cap}/minute", limiter.last_limit_string

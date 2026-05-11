@@ -5,6 +5,14 @@ Builds an ``APIRouter`` with four routes. Authentication is enforced via the
 function and converts a successful claim verification into an :class:`AdminId`.
 JWT failure raises ``HTTPException(401)`` with a distinct ``detail`` per
 failure mode so the BDD scenarios can assert the cause.
+
+Optimistic concurrency (chore-quality-pass P1.4 / design §D3):
+``GET /api/incidents/{public_id}`` emits ``ETag: "<version>"``;
+``PATCH /api/incidents/{public_id}`` accepts ``If-Match`` and on a version
+mismatch returns HTTP 409 with the diff envelope. Missing ``If-Match`` is
+either tolerated (with a ``Deprecation: true`` response header) or rejected
+with HTTP 428 Precondition Required, gated by the
+``AdminReviewConfig.enforce_if_match`` flag.
 """
 
 from __future__ import annotations
@@ -16,7 +24,8 @@ from datetime import date
 from typing import Annotated, Any
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from naruszenia.kernel.security.tokens import JwtConfig, decode_access
@@ -37,6 +46,7 @@ from naruszenia.slices.admin_review.application.ports.driving import (
 from naruszenia.slices.admin_review.domain.entities import AdminNote
 from naruszenia.slices.admin_review.domain.exceptions import (
     IncidentNotFound,
+    IncidentVersionConflict,
     NoteTextTooLong,
     SupervisoryDateInFuture,
     SupervisoryDateRequired,
@@ -60,9 +70,15 @@ class AdminReviewConfig:
         jwt_config: The kernel :class:`JwtConfig` shared with the auth slice.
             Composition root passes the same instance to both so token
             signatures are mutually verifiable.
+        enforce_if_match: When ``True``, PATCH requests without an
+            ``If-Match`` header return HTTP 428 Precondition Required
+            (chore-quality-pass P1.4 — post-deprecation). When ``False``
+            (default) the deprecation window is open: PATCH proceeds but
+            the response carries ``Deprecation: true``.
     """
 
     jwt_config: JwtConfig
+    enforce_if_match: bool = False
 
 
 _bearer = HTTPBearer(auto_error=False)
@@ -110,6 +126,24 @@ def _build_require_admin(
         return AdminId(value=admin_uuid)
 
     return require_admin
+
+
+def _parse_if_match(raw: str | None) -> int | None:
+    """Return the integer version from a syntactically valid ``If-Match``.
+
+    Accepts both quoted (``"3"``) and bare (``3``) forms. Returns ``None`` if
+    the header is absent. Returns ``None`` and raises a 400-class error path
+    is NOT triggered here — invalid values are treated as "missing" so the
+    deprecation flag remains the single source of truth.
+    """
+    if raw is None or raw.strip() == "":
+        return None
+    text = raw.strip()
+    if text.startswith('"') and text.endswith('"') and len(text) >= 2:
+        text = text[1:-1]
+    if not text.isdigit():
+        return None
+    return int(text)
 
 
 def make_admin_review_router(
@@ -161,12 +195,17 @@ def make_admin_review_router(
             offset=offset,
         )
 
-    @router.get("/{public_id}", response_model=IncidentDetailSchema)
+    @router.get("/{public_id}")
     async def show_route(
         public_id: str,
+        response: Response,
         _admin: AdminId = Depends(require_admin),
     ) -> IncidentDetailSchema:
-        """Return the full detail of one incident, including the audit timeline."""
+        """Return the full detail of one incident, including the audit timeline.
+
+        Emits ``ETag: "<version>"`` so clients can echo the value back as
+        ``If-Match`` on a subsequent PATCH (chore-quality-pass P1.4).
+        """
         try:
             detail = await show_incident(public_id)
         except IncidentNotFound as exc:
@@ -174,16 +213,35 @@ def make_admin_review_router(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"incident '{public_id}' not found",
             ) from exc
+        response.headers["ETag"] = f'"{detail.version}"'
         return _detail_to_schema(detail)
 
-    @router.patch("/{public_id}", response_model=IncidentDetailSchema)
+    @router.patch("/{public_id}")
     async def patch_route(
         public_id: str,
         body: PatchIncidentRequest,
         request: Request,
+        response: Response,
         admin: AdminId = Depends(require_admin),
-    ) -> IncidentDetailSchema:
-        """Apply a PATCH mutation and return the refreshed detail."""
+        if_match: Annotated[str | None, Header(alias="If-Match")] = None,
+    ) -> Any:
+        """Apply a PATCH mutation and return the refreshed detail.
+
+        Honours the ``If-Match`` header per chore-quality-pass P1.4:
+        - mismatch → 409 with the diff envelope;
+        - missing AND ``enforce_if_match=False`` → proceed + ``Deprecation``;
+        - missing AND ``enforce_if_match=True`` → 428.
+        """
+        expected_version = _parse_if_match(if_match)
+        if expected_version is None and if_match is None:
+            if config.enforce_if_match:
+                return JSONResponse(
+                    status_code=status.HTTP_428_PRECONDITION_REQUIRED,
+                    content={"detail": "if_match_required"},
+                )
+            # Deprecation window is open — proceed but flag the response.
+            response.headers["Deprecation"] = "true"
+
         note = AdminNote(
             text=body.internal_note,
             status=body.status,
@@ -198,12 +256,24 @@ def make_admin_review_router(
                 note=note,
                 actor=admin,
                 actor_ip=actor_ip,
+                expected_version=expected_version,
             )
         except IncidentNotFound as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"incident '{public_id}' not found",
             ) from exc
+        except IncidentVersionConflict as exc:
+            return JSONResponse(
+                status_code=status.HTTP_409_CONFLICT,
+                content={
+                    "detail": "version_conflict",
+                    "current_version": exc.current_version,
+                    "current_state": exc.current_state,
+                    "submitted_state": exc.submitted_state,
+                },
+                headers={"ETag": f'"{exc.current_version}"'},
+            )
         except SupervisoryDateRequired as exc:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -225,6 +295,7 @@ def make_admin_review_router(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail={"field": "internal_note", "error": "exceeds 2000 chars"},
             ) from exc
+        response.headers["ETag"] = f'"{detail.version}"'
         return _detail_to_schema(detail)
 
     @router.get("/{public_id}/audit", response_model=AuditTimelineResponse)

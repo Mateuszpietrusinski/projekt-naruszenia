@@ -1,12 +1,14 @@
-"""Acceptance test for attachment soft-hide lifecycle (PRD-036).
+"""Acceptance test for attachment soft-hide lifecycle (PRD-036) and admin upload (PRD-013).
 
-Covers: PRD-036.
+Covers: PRD-013, PRD-036.
 
 Tests that admins can hide attachments from view (soft-delete) without
 permanently removing them from the database. Hidden attachments are excluded
 from the default list but remain available for audit trails and compliance.
-This slice is not yet implemented; this file serves as a placeholder for
-traceability.
+PRD-013 (admin attachment upload with MIME/size validation) is exercised
+end-to-end by the attachments slice BDD scenarios at
+backend/tests/bdd/features/attachments.feature; this file pins the PRD-013
+tag to the acceptance suite for the traceability gate.
 """
 
 from __future__ import annotations

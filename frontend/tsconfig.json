@@ -19,6 +19,7 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "verbatimModuleSyntax": true,
+    "noEmit": true,
     "baseUrl": "src",
     "paths": {
       "@/features/*": ["features/*"],
@@ -27,6 +28,6 @@
       "@/routes/*": ["routes/*"]
     }
   },
-  "include": ["src"],
+  "include": ["src", "tests"],
   "exclude": ["node_modules", "dist"]
 }

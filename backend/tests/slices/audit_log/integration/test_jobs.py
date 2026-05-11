@@ -96,12 +96,33 @@ async def test_ip_anonymiser_counts() -> None:
     assert await anon.count_stale_incidents(CUTOFF) == 7
 
 
-async def test_retention_enforcer_returns_rowcount() -> None:
+async def test_retention_enforcer_finds_old_incidents() -> None:
+    """``find_old_incident_ids`` issues a SELECT and returns the id list."""
+    from uuid import uuid4
+
     session = AsyncMock()
-    session.execute.return_value = _result_with_rowcount(5)
+    expected_ids = [uuid4(), uuid4()]
+    execute_result = MagicMock()
+    execute_result.all = MagicMock(return_value=[(rid,) for rid in expected_ids])
+    session.execute.return_value = execute_result
     enforcer = SqlalchemyRetentionEnforcer(session=session)
-    assert await enforcer.delete_old_audit_events(CUTOFF) == 5
-    assert await enforcer.delete_old_incidents(CUTOFF) == 5
+    ids = await enforcer.find_old_incident_ids(CUTOFF)
+    assert ids == expected_ids
+
+
+async def test_retention_enforcer_nulls_personal_data() -> None:
+    """``null_personal_data`` issues an UPDATE and returns the column list."""
+    from uuid import uuid4
+
+    session = AsyncMock()
+    session.execute.return_value = _result_with_rowcount(1)
+    enforcer = SqlalchemyRetentionEnforcer(session=session)
+    erased = await enforcer.null_personal_data(uuid4())
+    # Returns the canonical list verbatim — assert a few sentinel members.
+    assert "reporter_email" in erased
+    assert "reporter_ip" in erased
+    assert "dpo_name" in erased
+    assert session.execute.await_count == 1
 
 
 async def test_deletion_log_writer_inserts_row() -> None:

@@ -31,9 +31,13 @@ from naruszenia.slices.incident_intake.domain.events import IncidentSubmitted
 from naruszenia.slices.incident_intake.domain.exceptions import (
     AnonymousReporterContactProvided,
     BreachCauseDetailMissing,
+    ControllerContactRequired,
     DelayJustificationMissing,
+    DpoContactRequired,
     IdentifiedReporterFieldsMissing,
     SubjectsNotificationReasonMissing,
+    SupervisoryDateFuture,
+    SupervisoryDateRequired,
 )
 from naruszenia.slices.incident_intake.domain.risk_score import compute_risk_score
 
@@ -52,9 +56,13 @@ def _validate_business_rules(request: NewIncidentRequest, now: Timestamp) -> Non
     Raises:
         AnonymousReporterContactProvided: Anonymous mode with identifying fields.
         IdentifiedReporterFieldsMissing: Identified mode lacks required fields.
+        DpoContactRequired: ``org_has_dpo=True`` lacks DPO name/email.
+        ControllerContactRequired: ``org_has_dpo=False`` lacks controller name/email.
         DelayJustificationMissing: > 72h gap without ``notification_delay_reason``.
         BreachCauseDetailMissing: ``breach_cause = OTHER`` without detail text.
         SubjectsNotificationReasonMissing: ``subjects_notified = False`` without reason.
+        SupervisoryDateRequired: ``supervisory_authority_notified=True`` and date null.
+        SupervisoryDateFuture: ``supervisory_authority_notified=True`` and date > today.
     """
     if request.reporter_anonymous:
         if any(
@@ -65,7 +73,7 @@ def _validate_business_rules(request: NewIncidentRequest, now: Timestamp) -> Non
             ]
         ):
             raise AnonymousReporterContactProvided(
-                "Anonymous submission must not include reporter name or email."
+                "Zgłoszenie anonimowe nie może zawierać imienia, nazwiska ani adresu e-mail."
             )
     else:
         missing = [
@@ -80,7 +88,19 @@ def _validate_business_rules(request: NewIncidentRequest, now: Timestamp) -> Non
         ]
         if missing:
             raise IdentifiedReporterFieldsMissing(
-                f"Identified submission missing required fields: {missing}"
+                f"Zgłoszenie identyfikowane wymaga uzupełnienia pól: {missing}."
+            )
+
+    if request.org_has_dpo:
+        if not request.dpo_name or not request.dpo_email:
+            raise DpoContactRequired(
+                "Gdy organizacja powołała IOD, wymagane są imię i nazwisko oraz e-mail IOD."
+            )
+    else:
+        if not request.controller_contact_name or not request.controller_contact_email:
+            raise ControllerContactRequired(
+                "Gdy organizacja nie powołała IOD, wymagane są imię i nazwisko oraz "
+                "e-mail osoby kontaktowej u administratora."
             )
 
     detected_dt: datetime = datetime.combine(
@@ -89,16 +109,28 @@ def _validate_business_rules(request: NewIncidentRequest, now: Timestamp) -> Non
     now_dt: datetime = now
     if (now_dt - detected_dt) > _72H and not request.notification_delay_reason:
         raise DelayJustificationMissing(
-            "Submission is more than 72h after detection; notification_delay_reason is required."
+            "Zgłoszenie po upływie 72h od wykrycia wymaga podania przyczyny opóźnienia."
         )
 
     if request.breach_cause is BreachCause.OTHER and not request.breach_cause_detail:
-        raise BreachCauseDetailMissing("breach_cause=OTHER requires breach_cause_detail.")
+        raise BreachCauseDetailMissing(
+            "Wybór przyczyny INNA wymaga szczegółowego opisu w polu breach_cause_detail."
+        )
 
     if not request.subjects_notified and not request.subjects_notification_reason:
         raise SubjectsNotificationReasonMissing(
-            "subjects_notified=False requires subjects_notification_reason."
+            "Brak zawiadomienia osób, których dane dotyczą, wymaga uzasadnienia."
         )
+
+    if request.supervisory_authority_notified:
+        if request.supervisory_notification_date is None:
+            raise SupervisoryDateRequired(
+                "Zaznaczenie zgłoszenia do organu nadzorczego wymaga podania daty zgłoszenia."
+            )
+        if request.supervisory_notification_date > now_dt.date():
+            raise SupervisoryDateFuture(
+                "Data zgłoszenia do organu nadzorczego nie może być datą przyszłą."
+            )
 
 
 @dataclass(frozen=True)

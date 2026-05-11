@@ -1,14 +1,10 @@
 """Download-attachment use case.
 
 Resolves the public id, fetches the attachment scoped to that incident
-(IDOR-safe), reads bytes via :class:`FileStorage`, and emits one audit
-event before returning.
-
-The audit event maps onto ``AuditEventType.INCIDENT_UPDATED`` with
-``payload.kind == "ATTACHMENT_DOWNLOADED"`` — the kernel enum does not
-expose ``ATTACHMENT_DOWNLOADED`` as a top-level type and CLAUDE.md
-forbids extending it from a slice. The mapping is documented in the
-commit message.
+(IDOR-safe), reads bytes via :class:`FileStorage`, and emits one
+``AuditEventType.ATTACHMENT_DOWNLOADED`` audit event before returning
+(chore-quality-pass P1.6 / design §D5: this is now a first-class
+enum value rather than ``INCIDENT_UPDATED + payload.kind``).
 """
 
 from __future__ import annotations
@@ -81,14 +77,13 @@ def make_download_attachment(
 
         await audit_log.append(
             AuditEntry(
-                event_type=AuditEventType.INCIDENT_UPDATED,
+                event_type=AuditEventType.ATTACHMENT_DOWNLOADED,
                 incident_id=incident_id,
                 actor_id=actor_id,
                 actor_ip=actor_ip,
                 payload={
-                    "kind": "ATTACHMENT_DOWNLOADED",
                     "attachment_id": str(attachment_id),
-                    "filename_original": attachment.filename_original,
+                    "original_filename": attachment.filename_original,
                     "incident_public_id": incident_public_id,
                 },
             )

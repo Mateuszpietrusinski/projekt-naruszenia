@@ -21,6 +21,7 @@ from naruszenia.slices.auth.adapters.driven.sqlalchemy_refresh_token_store impor
     SqlalchemyRefreshTokenStore,
 )
 from naruszenia.slices.auth.adapters.driving.http import (
+    AuthConfig,
     AuthDependencies,
     build_auth_router,
 )
@@ -110,4 +111,7 @@ def wire_auth(app: FastAPI, ctx: AppContext) -> None:
             await session.commit()
 
     deps = AuthDependencies(login=login, refresh=refresh, logout=logout)
-    app.include_router(build_auth_router(deps))
+    auth_config = AuthConfig(
+        login_rate_limit_per_minute=ctx.settings.login_rate_limit_per_minute,
+    )
+    app.include_router(build_auth_router(deps, config=auth_config, limiter=ctx.rate_limiter))

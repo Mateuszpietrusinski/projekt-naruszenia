@@ -19,6 +19,7 @@ layer's concern.
 
 from __future__ import annotations
 
+from naruszenia.slices.export.domain.csv_safety import escape_csv_cell
 from naruszenia.slices.export.domain.value_objects import (
     IncidentExportRow,
     IncidentSnapshot,
@@ -93,15 +94,21 @@ def row_from_snapshot(snapshot: IncidentSnapshot) -> IncidentExportRow:
     )
     breach_type_joined = ";".join(snapshot.breach_type)
 
+    # chore-quality-pass P1.7 / design.md D8 — apply OWASP CSV-injection
+    # escape uniformly to every cell handed to csv.writer downstream. The
+    # apostrophe prefix is preserved verbatim through csv quoting so a
+    # spreadsheet sees the value as text, never as a formula.
     return IncidentExportRow(
-        public_id=snapshot.public_id,
-        status=snapshot.status,
-        report_type=snapshot.report_type,
-        report_date=_timestamp_to_csv(snapshot.report_date),
-        incident_occurred_date=_timestamp_to_csv(snapshot.incident_occurred_date),
-        reporter_email=reporter_email,
-        affected_persons_count=affected_count,
-        breach_type=breach_type_joined,
-        risk_level=snapshot.risk_level,
-        supervisory_authority_notified=_bool_to_csv(value=snapshot.supervisory_authority_notified),
+        public_id=escape_csv_cell(snapshot.public_id),
+        status=escape_csv_cell(snapshot.status),
+        report_type=escape_csv_cell(snapshot.report_type),
+        report_date=escape_csv_cell(_timestamp_to_csv(snapshot.report_date)),
+        incident_occurred_date=escape_csv_cell(_timestamp_to_csv(snapshot.incident_occurred_date)),
+        reporter_email=escape_csv_cell(reporter_email),
+        affected_persons_count=escape_csv_cell(affected_count),
+        breach_type=escape_csv_cell(breach_type_joined),
+        risk_level=escape_csv_cell(snapshot.risk_level),
+        supervisory_authority_notified=escape_csv_cell(
+            _bool_to_csv(value=snapshot.supervisory_authority_notified)
+        ),
     )

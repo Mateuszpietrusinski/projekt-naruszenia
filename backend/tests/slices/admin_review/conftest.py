@@ -31,6 +31,7 @@ def make_detail(
     reporter_email: str | None = None,
     supervisory_authority_notified: bool = False,
     supervisory_notification_date: date | None = None,
+    version: int = 1,
 ) -> IncidentDetail:
     rid = report_id or uuid.uuid4()
     return IncidentDetail(
@@ -39,6 +40,7 @@ def make_detail(
         report_date=datetime(2026, 5, 10, 12, 0, tzinfo=UTC),
         report_type="COMPLETE",
         status=status,
+        version=version,
         reporter_anonymous=reporter_email is None,
         reporter_first_name=None,
         reporter_last_name=None,
@@ -136,6 +138,10 @@ class FakeIncidentMutator:
     risk_updates: list[tuple[uuid.UUID, RiskLevel]] = field(default_factory=list)
     supervisory_updates: list[tuple[uuid.UUID, bool, date | None]] = field(default_factory=list)
     backing: dict[str, IncidentDetail] = field(default_factory=dict)
+    # Test override: when set to a non-None integer, ``apply_patch_with_version_check``
+    # behaves as if the row's actual version is this value (used to simulate
+    # races and stale ETags without mutating the backing dict beforehand).
+    forced_current_version: int | None = None
 
     async def update_status(
         self,
@@ -173,6 +179,43 @@ class FakeIncidentMutator:
                     supervisory_authority_notified=supervisory_authority_notified,
                     supervisory_notification_date=supervisory_notification_date,
                 )
+
+    async def apply_patch_with_version_check(
+        self,
+        report_id: uuid.UUID,
+        expected_version: int,
+        *,
+        status: IncidentStatus | None,
+        risk_level: RiskLevel | None,
+        supervisory_authority_notified: bool | None,
+        supervisory_notification_date: date | None,
+    ) -> int:
+        """Apply combined PATCH conditionally on version; bump version on hit."""
+        for pid, detail in list(self.backing.items()):
+            if detail.report_id != report_id:
+                continue
+            current = (
+                self.forced_current_version
+                if self.forced_current_version is not None
+                else detail.version
+            )
+            if current != expected_version:
+                return 0
+            updated = detail
+            if status is not None:
+                updated = replace(updated, status=status)
+            if risk_level is not None:
+                updated = replace(updated, risk_level=risk_level)
+            if supervisory_authority_notified is not None:
+                updated = replace(
+                    updated,
+                    supervisory_authority_notified=supervisory_authority_notified,
+                    supervisory_notification_date=supervisory_notification_date,
+                )
+            updated = replace(updated, version=detail.version + 1)
+            self.backing[pid] = updated
+            return 1
+        return 0
 
 
 @dataclass

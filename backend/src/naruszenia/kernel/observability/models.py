@@ -22,7 +22,7 @@ audit_event_table: Table = Table(
     Column(
         "incident_id",
         UUID(as_uuid=True),
-        ForeignKey("incident.id", ondelete="SET NULL"),
+        ForeignKey("incident.report_id", ondelete="SET NULL"),
         nullable=True,
     ),
     Column(

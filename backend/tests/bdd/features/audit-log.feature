@@ -91,30 +91,54 @@ Feature: Audit log read endpoints + lifecycle enforcement
     And no audit event is appended
 
   @PRD-025 @backend
-  Scenario: enforce_retention deletes audit and incident rows older than 12 months
-    Given the retention job has 2 old audit_event rows and 1 old incident row
+  Scenario: enforce_retention nulls personal data on stale incidents and preserves audit rows
+    Given the retention job has 3 old incidents and the audit_event table is preserved
     When the enforce_retention job runs non-dry-run at the current UTC time
     Then the job result affected_count is exactly 3
     And one archival_deletion_log entry is recorded
     And the archival entry has executed_by "system"
     And the archival entry has retention_period_days 365
-    And one ARCHIVAL_DELETION audit_event is appended
+    And three ARCHIVAL_PERSONAL_DATA_ERASED audit_events are appended
+    And no audit_event row is deleted by the retention pass
 
   @PRD-025 @backend
-  Scenario: enforce_retention does not delete recent rows
-    Given the retention job has 0 old audit_event rows and 0 old incident rows
+  Scenario: enforce_retention does not touch incidents within the retention window
+    Given the retention job has 0 old incidents
     When the enforce_retention job runs non-dry-run at the current UTC time
     Then the job result affected_count is exactly 0
     And one archival_deletion_log entry is recorded
-    And one ARCHIVAL_DELETION audit_event is appended
+    And no audit event is appended
 
   @PRD-025 @backend
-  Scenario: enforce_retention dry-run reports a count without mutating
-    Given the retention job has 5 old audit_event rows and 2 old incident rows
+  Scenario: enforce_retention dry-run reports candidate count without mutating
+    Given the retention job has 5 old incidents
     When the enforce_retention job runs dry-run at the current UTC time
-    Then the job result affected_count is exactly 7
+    Then the job result affected_count is exactly 5
     And the job result is dry-run
     And no archival_deletion_log entry is recorded
+    And no audit event is appended
+
+  @PRD-025 @backend
+  Scenario: each ARCHIVAL_PERSONAL_DATA_ERASED audit event lists the erased columns
+    Given the retention job has 1 old incident
+    When the enforce_retention job runs non-dry-run at the current UTC time
+    Then the appended ARCHIVAL_PERSONAL_DATA_ERASED audit event payload includes "erased_columns"
+    And the appended ARCHIVAL_PERSONAL_DATA_ERASED audit event has actor_id null
+    And the appended ARCHIVAL_PERSONAL_DATA_ERASED audit event has actor_ip null
+
+  @PRD-025 @backend
+  Scenario: retention pass on a 13-month-old incident preserves the audit trail
+    Given the retention job has 1 old incident with 4 existing audit_event rows
+    When the enforce_retention job runs non-dry-run at the current UTC time
+    Then the 4 existing audit_event rows for the incident remain intact
+    And exactly one ARCHIVAL_PERSONAL_DATA_ERASED audit_event is appended
+
+  @PRD-025 @backend
+  Scenario: retention dry-run logs the planned diff and exits cleanly
+    Given the retention job has 2 old incidents
+    When the enforce_retention job runs dry-run at the current UTC time
+    Then the job result is dry-run
+    And no incident's personal-data columns are nulled
     And no audit event is appended
 
   @PRD-019 @PRD-020 @backend

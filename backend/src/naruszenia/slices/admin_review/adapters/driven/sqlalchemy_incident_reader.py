@@ -121,6 +121,7 @@ def _row_to_detail(row: dict[str, Any]) -> IncidentDetail:
         report_date=row["report_date"],
         report_type=row["report_type"],
         status=IncidentStatus(row["status"]),
+        version=int(row["version"]),
         reporter_anonymous=row["reporter_anonymous"],
         reporter_first_name=row["reporter_first_name"],
         reporter_last_name=row["reporter_last_name"],

@@ -67,6 +67,7 @@ class _State:
     token: str | None = None
     response: Any = None
     response_json: Any = None
+    enforce_if_match: bool = False
 
 
 class _StateReader:
@@ -127,6 +128,37 @@ class _StateMutator:
                     supervisory_notification_date=supervisory_notification_date,
                 )
 
+    async def apply_patch_with_version_check(
+        self,
+        report_id: uuid.UUID,
+        expected_version: int,
+        *,
+        status: IncidentStatus | None,
+        risk_level: RiskLevel | None,
+        supervisory_authority_notified: bool | None,
+        supervisory_notification_date: date | None,
+    ) -> int:
+        for pid, det in list(self._state.incidents.items()):
+            if det.report_id != report_id:
+                continue
+            if det.version != expected_version:
+                return 0
+            updated = det
+            if status is not None:
+                updated = replace(updated, status=status)
+            if risk_level is not None:
+                updated = replace(updated, risk_level=risk_level)
+            if supervisory_authority_notified is not None:
+                updated = replace(
+                    updated,
+                    supervisory_authority_notified=supervisory_authority_notified,
+                    supervisory_notification_date=supervisory_notification_date,
+                )
+            updated = replace(updated, version=det.version + 1)
+            self._state.incidents[pid] = updated
+            return 1
+        return 0
+
 
 class _StateAuditReader:
     def __init__(self, state: _State) -> None:
@@ -176,7 +208,10 @@ def _build_client(state: _State) -> TestClient:
             show_incident=show_uc,
             update_incident=update_uc,
             show_audit=show_audit_uc,
-            config=AdminReviewConfig(jwt_config=_JWT_CONFIG),
+            config=AdminReviewConfig(
+                jwt_config=_JWT_CONFIG,
+                enforce_if_match=state.enforce_if_match,
+            ),
         )
     )
     return TestClient(app, raise_server_exceptions=True)
@@ -189,6 +224,18 @@ def state() -> _State:
 
 @pytest.fixture
 def client(state: _State) -> TestClient:
+    """Default client.
+
+    Scenarios that toggle ``enforce_if_match`` after the fixture is built call
+    the lazy ``_get_client`` helper which rebuilds the client from the current
+    state. The default kept for backward compatibility with all pre-P1.4
+    scenarios.
+    """
+    return _build_client(state)
+
+
+def _get_client(state: _State) -> TestClient:
+    """Return a fresh TestClient honouring the current ``state.enforce_if_match``."""
     return _build_client(state)
 
 
@@ -348,6 +395,30 @@ def given_incident(state: _State, public_id: str) -> None:
     state.incidents[public_id] = make_detail(public_id)
 
 
+@given(parsers.parse('an incident with public_id "{public_id}" exists at version {ver:d}'))
+def given_incident_at_version(state: _State, public_id: str, ver: int) -> None:
+    """Seed an incident whose ``version`` column equals ``ver`` (P1.4)."""
+    state.incidents[public_id] = make_detail(public_id, version=ver)
+
+
+@given(
+    parsers.parse(
+        'an incident with public_id "{public_id}" exists at version {ver:d} with status "{stt}"'
+    )
+)
+def given_incident_at_version_with_status(
+    state: _State, public_id: str, ver: int, stt: str
+) -> None:
+    """Seed an incident with both a version and a non-default status."""
+    state.incidents[public_id] = make_detail(public_id, status=IncidentStatus(stt), version=ver)
+
+
+@given(parsers.parse("the enforce_if_match flag is {flag}"))
+def given_enforce_if_match_flag(state: _State, flag: str) -> None:
+    """Toggle the deprecation flag for the next PATCH (P1.4 / design D3)."""
+    state.enforce_if_match = flag.strip().lower() == "true"
+
+
 @given(
     parsers.parse(
         'an incident with public_id "{public_id}" with three audit events in time order exists'
@@ -411,11 +482,13 @@ def when_get(state: _State, client: TestClient, path: str) -> None:
         state.response_json = None
 
 
-@when(parsers.parse('the admin PATCHes "{path}" with body {body}'))
+@when(parsers.re(r'the admin PATCHes "(?P<path>[^"]+)" with body (?P<body>\{[^\}]*\})$'))
 def when_patch(state: _State, client: TestClient, path: str, body: str) -> None:
     import json
 
-    state.response = client.patch(
+    # Build a fresh client so changes to ``state.enforce_if_match`` are picked up.
+    active_client = _get_client(state)
+    state.response = active_client.patch(
         path, content=body, headers={**_auth_headers(state), "Content-Type": "application/json"}
     )
     try:
@@ -423,6 +496,34 @@ def when_patch(state: _State, client: TestClient, path: str, body: str) -> None:
     except ValueError:
         state.response_json = None
     _ = json.loads(body)  # smoke parse for clarity
+    _ = client  # silence unused-parameter; pytest-bdd injects ``client`` regardless
+
+
+@when(
+    parsers.re(
+        r'the admin PATCHes "(?P<path>[^"]+)" with body (?P<body>\{[^\}]*\}) '
+        r'and header If-Match "(?P<etag>[^"]+)"'
+    )
+)
+def when_patch_with_if_match(
+    state: _State, client: TestClient, path: str, body: str, etag: str
+) -> None:
+    """PATCH with an explicit ``If-Match`` header (chore-quality-pass P1.4)."""
+    active_client = _get_client(state)
+    state.response = active_client.patch(
+        path,
+        content=body,
+        headers={
+            **_auth_headers(state),
+            "Content-Type": "application/json",
+            "If-Match": etag,
+        },
+    )
+    try:
+        state.response_json = state.response.json()
+    except ValueError:
+        state.response_json = None
+    _ = client  # silence unused-parameter linter
 
 
 # --- Assertions ------------------------------------------------------------
@@ -481,6 +582,20 @@ def then_items_sorted(state: _State) -> None:
 def then_no_item_has_ip(state: _State, ip: str) -> None:
     for item in state.response_json["items"]:
         assert item["actor_ip"] != ip
+
+
+@then(parsers.parse('the response header "{name}" equals "{value}"'))
+def then_response_header_equals(state: _State, name: str, value: str) -> None:
+    """Assert response headers (used by P1.4 ETag + Deprecation checks)."""
+    actual = state.response.headers.get(name.lower())
+    assert actual == value, f"header {name}: expected {value!r}, got {actual!r}"
+
+
+@then(parsers.parse("the response ETag is for version {ver:d}"))
+def then_etag_for_version(state: _State, ver: int) -> None:
+    """Quoting-friendly version-aware ETag check (P1.4)."""
+    actual = state.response.headers.get("etag")
+    assert actual == f'"{ver}"', f'ETag mismatch: got {actual!r}, want "{ver}"'
 
 
 _PUBLIC_ID_RE = re.compile(r"^AHE-\d{4}-\d{3}$")

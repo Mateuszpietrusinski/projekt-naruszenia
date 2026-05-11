@@ -76,13 +76,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     _register_security_middleware(app, settings)
 
-    # slowapi limiter (production only). Wire BEFORE routes so the limiter
-    # decorators (set inside slices) can resolve ``app.state.limiter``.
+    # slowapi limiter (every environment per chore-quality-pass P1.3 / P1.9).
+    # Wire BEFORE routes so the limiter decorators (applied inside slices)
+    # can resolve ``app.state.limiter``.
     if context.rate_limiter is not None:
+        from slowapi.errors import RateLimitExceeded
         from slowapi.middleware import SlowAPIMiddleware
+        from starlette.requests import Request as StarletteRequest
+        from starlette.responses import JSONResponse
 
         app.state.limiter = context.rate_limiter
         app.add_middleware(SlowAPIMiddleware)
+
+        async def _rate_limited_handler(
+            request: StarletteRequest,  # noqa: ARG001 — slowapi handler signature
+            exc: RateLimitExceeded,
+        ) -> JSONResponse:
+            """Return the uniform ``{"detail":"rate_limited"}`` envelope.
+
+            Replaces slowapi's default ``Rate limit exceeded: ...`` body so
+            every throttled endpoint (intake, auth, export) shares one
+            envelope. ``Retry-After`` is emitted by slowapi's middleware
+            independently of this handler.
+            """
+            retry_after = getattr(exc, "retry_after", None)
+            headers: dict[str, str] = {}
+            if retry_after is not None:
+                headers["Retry-After"] = str(retry_after)
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "rate_limited"},
+                headers=headers,
+            )
+
+        app.add_exception_handler(RateLimitExceeded, _rate_limited_handler)  # type: ignore[arg-type]
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -94,13 +121,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 def _register_routers(app: FastAPI, context: AppContext) -> None:
-    """Mount every slice's HTTP router via the wiring helpers."""
+    """Mount every slice's HTTP router via the wiring helpers.
+
+    Order matters: routes with static path segments (e.g. ``/incidents/export.csv``)
+    MUST be registered before routes whose path captures the same segment via a
+    dynamic parameter (e.g. ``/incidents/{public_id}``), otherwise the dynamic
+    matcher swallows the static request and returns 404.
+    """
     wire_intake(app, context)
     wire_auth(app, context)
+    # Export routes carry static suffixes (`.csv`, `.pdf`) — register them before
+    # admin_review's `/incidents/{public_id}` so the static segments win.
+    wire_export(app, context)
     wire_admin_review(app, context)
     wire_audit_log(app, context)
     wire_attachments(app, context)
-    wire_export(app, context)
 
 
 def _register_security_middleware(app: FastAPI, settings: Settings) -> None:

@@ -334,6 +334,18 @@ def given_subjects_reason(bdd_ctx: dict[str, Any], value: str) -> None:
     bdd_ctx["payload"]["subjects_notification_reason"] = value
 
 
+@given(parsers.parse("the reporter sets supervisory_authority_notified to {value}"))
+def given_supervisory_notified(bdd_ctx: dict[str, Any], value: str) -> None:
+    bdd_ctx["payload"]["supervisory_authority_notified"] = value.lower() == "true"
+
+
+@given(parsers.parse("the reporter sets supervisory_notification_date {days:d} day after today"))
+def given_supervisory_date_future(bdd_ctx: dict[str, Any], days: int) -> None:
+    fixed: datetime = bdd_ctx["clock"].fixed
+    target = (fixed + timedelta(days=days)).date()
+    bdd_ctx["payload"]["supervisory_notification_date"] = str(target)
+
+
 # --- When steps -----------------------------------------------------------
 
 
@@ -451,6 +463,23 @@ def then_all_status(bdd_ctx: dict[str, Any], n: int, code: int) -> None:
 @then(parsers.parse("the last response status code is {code:d}"))
 def then_last_status(bdd_ctx: dict[str, Any], code: int) -> None:
     assert bdd_ctx["response"].status_code == code, bdd_ctx["response"].text
+
+
+@then(parsers.parse('the response detail[0] loc is "{expected}"'))
+def then_detail_loc(bdd_ctx: dict[str, Any], expected: str) -> None:
+    body = bdd_ctx["response"].json()
+    detail = body.get("detail")
+    assert isinstance(detail, list) and len(detail) >= 1, body
+    actual = ".".join(str(p) for p in detail[0].get("loc", []))
+    assert actual == expected, actual
+
+
+@then(parsers.parse('the response detail[0] type is "{expected}"'))
+def then_detail_type(bdd_ctx: dict[str, Any], expected: str) -> None:
+    body = bdd_ctx["response"].json()
+    detail = body.get("detail")
+    assert isinstance(detail, list) and len(detail) >= 1, body
+    assert detail[0].get("type") == expected, detail[0]
 
 
 # Silence unused-import warnings for asyncio (kept in case async fakes need it)

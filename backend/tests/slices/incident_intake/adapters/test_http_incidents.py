@@ -161,7 +161,11 @@ def test_422_from_domain_exception_breach_cause_detail_missing() -> None:
     client = _build_client(use_case)
     r = client.post("/api/incidents", json=_valid_payload(breach_cause="OTHER"))
     assert r.status_code == 422
-    assert "breach_cause_detail" in r.json()["detail"]
+    detail = r.json()["detail"]
+    assert isinstance(detail, list)
+    assert detail[0]["loc"] == ["body", "breach_cause_detail"]
+    assert detail[0]["type"] == "breach_cause_detail_required"
+    assert detail[0]["msg"] == "breach_cause_detail required"
 
 
 def test_response_does_not_leak_internal_uuid() -> None:

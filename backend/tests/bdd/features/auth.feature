@@ -113,3 +113,27 @@ Feature: Admin authentication
     When the client posts refresh without any cookie
     Then the response status is 401
     And the response body equals {"detail":"missing_refresh_token"}
+
+  @PRD-018 @backend
+  Scenario: Sixth login attempt within one minute is throttled in production
+    Given an admin "alice@example.com" with password "Sup3rS3cret!" and is_active TRUE
+    And the auth endpoint is rebuilt with a fake limiter capped at 5
+    When the client posts login 5 times from IP "192.0.2.10"
+    Then all 5 responses have status 200
+    When the client posts login once more from IP "192.0.2.10"
+    Then the response status is 429
+    And the response body equals {"detail":"rate_limited"}
+    And the response includes a Retry-After header
+
+  @PRD-018 @backend
+  Scenario: Limiter is wired in development too
+    Given the auth endpoint is rebuilt with a fake limiter capped at 5
+    Then the auth router carries a per-route rate-limit decorator at 5 per minute
+
+  @PRD-018 @backend
+  Scenario: Different IPs do not share the login rate-limit bucket
+    Given an admin "alice@example.com" with password "Sup3rS3cret!" and is_active TRUE
+    And the auth endpoint is rebuilt with a fake limiter capped at 5
+    When the client posts login 5 times from IP "192.0.2.20"
+    And the client posts login once from IP "192.0.2.21"
+    Then the response status is 200

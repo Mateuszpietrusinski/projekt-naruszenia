@@ -82,6 +82,7 @@ class IncidentDetail:
     report_date: datetime
     report_type: str
     status: IncidentStatus
+    version: int
     # Section B
     reporter_anonymous: bool
     reporter_first_name: str | None

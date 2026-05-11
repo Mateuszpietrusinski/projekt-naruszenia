@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Protocol
+from uuid import UUID
 
 from naruszenia.slices.audit_log.domain.projections import AuditEventView
 from naruszenia.slices.audit_log.domain.value_objects import (
@@ -71,27 +72,34 @@ class IpAnonymiser(Protocol):
 
 
 class RetentionEnforcer(Protocol):
-    """Driven port: DELETE rows beyond the retention window.
+    """Driven port: NULL personal-data columns on stale incidents.
 
-    ``audit_event`` rows are deleted first so the FK ``ON DELETE SET NULL``
-    relationship to ``incident`` does not require cascade logic when the
-    incident rows are deleted second.
+    chore-quality-pass P1.5 / design §D4: the retention pass MUST preserve
+    the ``audit_event`` register (RODO Art. 33 ust. 5) and MUST only erase
+    the personal-data columns on ``incident``. No row is ever deleted from
+    either table by the retention pass.
     """
 
-    async def delete_old_audit_events(self, older_than: datetime) -> int:
-        """DELETE ``audit_event`` rows where ``occurred_at < older_than``. Return rowcount."""
+    async def find_old_incident_ids(self, older_than: datetime) -> list[UUID]:
+        """Return the ``report_id`` of every incident older than the cutoff.
+
+        Drives both the dry-run (no mutation) path and the apply path. Order
+        is unspecified; callers are expected to write one audit event per
+        returned id.
+        """
         ...
 
-    async def delete_old_incidents(self, older_than: datetime) -> int:
-        """DELETE ``incident`` rows where ``report_date < older_than``. Return rowcount."""
-        ...
+    async def null_personal_data(self, incident_id: UUID) -> list[str]:
+        """NULL all personal-data columns for the given incident.
 
-    async def count_old_audit_events(self, older_than: datetime) -> int:
-        """Count would-be-deleted audit_event rows (dry-run support)."""
-        ...
+        Returns the list of column names that were actually nulled (subset
+        of the canonical list — implementations MAY omit columns whose
+        value is already ``NULL``, or MAY return the full list verbatim;
+        the contract is "what would auditors see in the diff").
 
-    async def count_old_incidents(self, older_than: datetime) -> int:
-        """Count would-be-deleted incident rows (dry-run support)."""
+        The implementation MUST NOT delete the incident row and MUST NOT
+        delete any related ``audit_event`` rows.
+        """
         ...
 
 

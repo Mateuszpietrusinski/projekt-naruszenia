@@ -34,10 +34,18 @@ __all__ = ["ExportConfig", "ExportDependencies", "build_export_router"]
 class ExportConfig:
     """Per-deployment configuration for the export router.
 
-    Empty for v1 — kept as a frozen dataclass so future fields (e.g.
-    rate limits per export type) can be added without changing the
-    factory signature.
+    ``export_rate_limit_per_minute`` becomes the slowapi limit string
+    applied to both the CSV register dump and the per-incident UODO
+    PDF endpoint. Production default is 30/minute (PRD spec.md); dev
+    overrides to 300/minute so manual testing is not impeded.
     """
+
+    export_rate_limit_per_minute: int = 30
+
+    @property
+    def export_rate_limit_string(self) -> str:
+        """Return the slowapi limit string (``"<N>/minute"``)."""
+        return f"{self.export_rate_limit_per_minute}/minute"
 
 
 @dataclass(frozen=True)
@@ -80,23 +88,26 @@ def build_export_router(
     *,
     deps: ExportDependencies,
     config: ExportConfig,
+    limiter: Any | None = None,
 ) -> APIRouter:
     """Construct the FastAPI router for the export slice.
 
     Args:
         deps: Use-case callables and the admin-auth dependency.
-        config: Per-deployment configuration (currently empty).
+        config: Per-deployment configuration carrying the rate-limit
+            string consumed by ``limiter`` (when supplied).
+        limiter: Optional ``slowapi.Limiter`` instance. When ``None``,
+            no rate-limit decoration is applied — tests substitute a
+            fake limiter or skip wiring it entirely.
 
     Returns:
         A :class:`fastapi.APIRouter` with prefix ``/api/incidents``
         exposing the two export endpoints.
     """
-    del config  # reserved for future use; consume to satisfy ARG
     router = APIRouter(prefix="/api/incidents", tags=["export"])
 
-    @router.get("/export.csv")
     async def export_csv_endpoint(
-        request: Request,
+        request: Request,  # used by slowapi decorator when wired
         actor_id: UserId = Depends(deps.require_admin),
     ) -> StreamingResponse:
         """GET handler — stream the full incident register as CSV."""
@@ -111,9 +122,8 @@ def build_export_router(
             },
         )
 
-    @router.get("/{public_id}/export-uodo-draft.pdf")
     async def export_uodo_pdf_endpoint(
-        request: Request,
+        request: Request,  # used by slowapi decorator when wired
         public_id: str,
         actor_id: UserId = Depends(deps.require_admin),
     ) -> Response:
@@ -134,5 +144,25 @@ def build_export_router(
                 "Content-Disposition": f'attachment; filename="uodo-draft-{public_id}.pdf"',
             },
         )
+
+    # chore-quality-pass P1.9 / design.md D6 — slowapi limit applied to both
+    # endpoints. Same per-IP bucket because slowapi keys on the remote
+    # address by default; the spec mandates CSV + PDF share the bucket.
+    if limiter is not None:
+        export_csv_endpoint = limiter.limit(config.export_rate_limit_string)(export_csv_endpoint)
+        export_uodo_pdf_endpoint = limiter.limit(config.export_rate_limit_string)(
+            export_uodo_pdf_endpoint
+        )
+
+    router.add_api_route(
+        "/export.csv",
+        export_csv_endpoint,
+        methods=["GET"],
+    )
+    router.add_api_route(
+        "/{public_id}/export-uodo-draft.pdf",
+        export_uodo_pdf_endpoint,
+        methods=["GET"],
+    )
 
     return router

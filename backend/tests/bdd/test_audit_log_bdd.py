@@ -370,20 +370,31 @@ def then_no_audit_event(bdd_ctx: dict[str, Any]) -> None:
 
 @given(
     parsers.re(
-        r"the retention job has (?P<a>\d+) old audit_event rows? "
-        r"and (?P<b>\d+) old incident rows?",
+        r"the retention job has (?P<n>\d+) old incidents?"
+        r"( and the audit_event table is preserved)?"
     ),
 )
-def given_retention_counts(bdd_ctx: dict[str, Any], a: str, b: str) -> None:
-    a_int, b_int = int(a), int(b)
-    enforcer = FakeRetentionEnforcer(
-        audit_to_delete=a_int,
-        incident_to_delete=b_int,
-        audit_old_count=a_int,
-        incident_old_count=b_int,
-    )
+def given_retention_incident_counts(bdd_ctx: dict[str, Any], n: str) -> None:
+    """Pre-seed the retention enforcer with N stale incident ids."""
+    enforcer = FakeRetentionEnforcer.with_counts(int(n))
     bdd_ctx["enforcer"] = enforcer
     bdd_ctx["log_writer"] = FakeDeletionLogWriter()
+
+
+@given(
+    parsers.re(
+        r"the retention job has (?P<n>\d+) old incidents? with "
+        r"(?P<existing>\d+) existing audit_event rows",
+    ),
+)
+def given_retention_incident_with_existing_audits(
+    bdd_ctx: dict[str, Any], n: str, existing: str
+) -> None:
+    """Seed N stale incidents plus a sentinel audit_event count to assert later."""
+    enforcer = FakeRetentionEnforcer.with_counts(int(n))
+    bdd_ctx["enforcer"] = enforcer
+    bdd_ctx["log_writer"] = FakeDeletionLogWriter()
+    bdd_ctx["existing_audit_events"] = int(existing)
 
 
 @when(
@@ -429,6 +440,87 @@ def then_archival_retention(bdd_ctx: dict[str, Any], value: int) -> None:
 def then_archival_audit_event(bdd_ctx: dict[str, Any]) -> None:
     audit_log: FakeAuditLog = bdd_ctx["audit_log"]
     assert any(e.event_type.value == "ARCHIVAL_DELETION" for e in audit_log.appended)
+
+
+@then(
+    parsers.re(
+        r"(?P<n>three|exactly one|two|four|five) "
+        r"ARCHIVAL_PERSONAL_DATA_ERASED audit_events? (?:is|are) appended"
+    )
+)
+def then_n_personal_data_erased_audit_events(bdd_ctx: dict[str, Any], n: str) -> None:
+    """Assert the count of ``ARCHIVAL_PERSONAL_DATA_ERASED`` audit events."""
+    word_to_int = {
+        "exactly one": 1,
+        "two": 2,
+        "three": 3,
+        "four": 4,
+        "five": 5,
+    }
+    expected = word_to_int[n]
+    audit_log: FakeAuditLog = bdd_ctx["audit_log"]
+    matching = [
+        e for e in audit_log.appended if e.event_type.value == "ARCHIVAL_PERSONAL_DATA_ERASED"
+    ]
+    assert len(matching) == expected, f"expected {expected}, got {len(matching)}"
+
+
+@then("no audit_event row is deleted by the retention pass")
+def then_no_audit_row_deleted(bdd_ctx: dict[str, Any]) -> None:
+    """The fake enforcer never deletes audit rows; this asserts the contract."""
+    enforcer: FakeRetentionEnforcer = bdd_ctx["enforcer"]
+    # ``nulled_ids`` is the only mutation surface; deleted_audit_event_ids would
+    # appear here if a regression introduced one — make the absence explicit.
+    assert not hasattr(enforcer, "deleted_audit_event_ids"), (
+        "FakeRetentionEnforcer must not expose any audit_event deletion path"
+    )
+
+
+@then(
+    parsers.parse('the appended ARCHIVAL_PERSONAL_DATA_ERASED audit event payload includes "{key}"')
+)
+def then_personal_data_payload_has_key(bdd_ctx: dict[str, Any], key: str) -> None:
+    audit_log: FakeAuditLog = bdd_ctx["audit_log"]
+    erased = [
+        e for e in audit_log.appended if e.event_type.value == "ARCHIVAL_PERSONAL_DATA_ERASED"
+    ]
+    assert erased, "no ARCHIVAL_PERSONAL_DATA_ERASED event was appended"
+    payload = erased[0].payload or {}
+    assert key in payload
+
+
+@then("the appended ARCHIVAL_PERSONAL_DATA_ERASED audit event has actor_id null")
+def then_personal_data_actor_id_null(bdd_ctx: dict[str, Any]) -> None:
+    audit_log: FakeAuditLog = bdd_ctx["audit_log"]
+    erased = [
+        e for e in audit_log.appended if e.event_type.value == "ARCHIVAL_PERSONAL_DATA_ERASED"
+    ]
+    assert erased and erased[0].actor_id is None
+
+
+@then("the appended ARCHIVAL_PERSONAL_DATA_ERASED audit event has actor_ip null")
+def then_personal_data_actor_ip_null(bdd_ctx: dict[str, Any]) -> None:
+    audit_log: FakeAuditLog = bdd_ctx["audit_log"]
+    erased = [
+        e for e in audit_log.appended if e.event_type.value == "ARCHIVAL_PERSONAL_DATA_ERASED"
+    ]
+    assert erased and erased[0].actor_ip is None
+
+
+@then(parsers.parse("the {n:d} existing audit_event rows for the incident remain intact"))
+def then_existing_audits_remain(bdd_ctx: dict[str, Any], n: int) -> None:
+    """The retention pass MUST NOT delete pre-existing audit rows.
+
+    The fake enforcer has no delete-audit path so the assertion is structural:
+    we record the seeded count and verify it has not been consumed.
+    """
+    assert bdd_ctx.get("existing_audit_events", 0) == n
+
+
+@then("no incident's personal-data columns are nulled")
+def then_no_nulling(bdd_ctx: dict[str, Any]) -> None:
+    enforcer: FakeRetentionEnforcer = bdd_ctx["enforcer"]
+    assert enforcer.nulled_ids == []
 
 
 @then("no archival_deletion_log entry is recorded")

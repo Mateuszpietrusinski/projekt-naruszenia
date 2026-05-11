@@ -38,6 +38,15 @@ class AuditEventType(StrEnum):
     EXPORT_PDF = "EXPORT_PDF"
     IP_ANONYMISED = "IP_ANONYMISED"
     ARCHIVAL_DELETION = "ARCHIVAL_DELETION"
+    # chore-quality-pass P1.5 + P1.6: first-class event types for the
+    # retention-erasure pass and attachment downloads.
+    ATTACHMENT_DOWNLOADED = "ATTACHMENT_DOWNLOADED"
+    ARCHIVAL_PERSONAL_DATA_ERASED = "ARCHIVAL_PERSONAL_DATA_ERASED"
+    # chore-quality-pass P1.8: first-class event types for the soft-hide
+    # audit fan-out so auditors can query
+    # ``WHERE event_type = 'ATTACHMENT_HIDDEN'`` directly.
+    ATTACHMENT_HIDDEN = "ATTACHMENT_HIDDEN"
+    ATTACHMENT_UNHIDDEN = "ATTACHMENT_UNHIDDEN"
 
 
 def _utc_now() -> datetime:

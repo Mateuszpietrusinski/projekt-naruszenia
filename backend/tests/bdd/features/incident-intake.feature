@@ -204,3 +204,36 @@ Feature: Incident intake — public breach-report submission
     And the reporter sets subjects_notification_reason to "Dane byly zaszyfrowane; ryzyko niskie"
     When the reporter submits the form
     Then the response status code is 201
+
+  @PRD-033 @backend
+  Scenario: Direct API call with supervisory_authority_notified=true and null date is rejected
+    Given the public incident submission endpoint is mounted
+    And the reporter prepares a valid anonymous payload
+    And the reporter sets supervisory_authority_notified to true
+    And the reporter omits the field "supervisory_notification_date"
+    When the reporter submits the form
+    Then the response status code is 422
+    And the response detail[0] loc is "body.supervisory_notification_date"
+    And the response detail[0] type is "supervisory_date_required"
+
+  @PRD-033 @backend
+  Scenario: Direct API call with future supervisory_notification_date is rejected
+    Given the public incident submission endpoint is mounted
+    And the reporter prepares a valid anonymous payload
+    And the reporter sets supervisory_authority_notified to true
+    And the reporter sets supervisory_notification_date 1 day after today
+    When the reporter submits the form
+    Then the response status code is 422
+    And the response detail[0] loc is "body.supervisory_notification_date"
+    And the response detail[0] type is "supervisory_date_future"
+
+  @PRD-003 @PRD-030 @backend
+  Scenario: breach_cause OTHER without detail surfaces with loc
+    Given the public incident submission endpoint is mounted
+    And the reporter prepares a valid anonymous payload
+    And the reporter sets breach_cause to "OTHER"
+    And the reporter omits the field "breach_cause_detail"
+    When the reporter submits the form
+    Then the response status code is 422
+    And the response detail[0] loc is "body.breach_cause_detail"
+    And the response detail[0] type is "breach_cause_detail_required"

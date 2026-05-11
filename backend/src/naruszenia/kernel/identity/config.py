@@ -50,6 +50,19 @@ class Settings(BaseSettings):
 
     intake_rate_limit_per_minute: int = 10
     login_rate_limit_per_minute: int = 5
+    # chore-quality-pass P1.9 / design.md D6: per-IP rate limit on the CSV
+    # register dump and the per-incident UODO PDF endpoints. Dev value is
+    # 10x production so manual testing is not impeded; production overrides
+    # via env var ``NARUSZENIA_EXPORT_RATE_LIMIT_PER_MINUTE``.
+    export_rate_limit_per_minute: int = 300
+
+    # chore-quality-pass P1.4 / design.md D3 deprecation flag. When ``False``
+    # (default — one-release deprecation window) the admin-review PATCH
+    # endpoint accepts requests without an ``If-Match`` header and emits a
+    # ``Deprecation: true`` response header. When ``True`` the endpoint
+    # returns HTTP 428 Precondition Required for any PATCH without
+    # ``If-Match``.
+    enforce_if_match: bool = False
 
     cors_allow_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
 

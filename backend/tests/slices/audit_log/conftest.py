@@ -6,6 +6,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
+from uuid import UUID, uuid4
 
 from naruszenia.kernel.observability.audit_event import AuditEntry
 from naruszenia.slices.audit_log.domain.projections import AuditEventView
@@ -82,27 +83,37 @@ class FakeIpAnonymiser:
 
 @dataclass
 class FakeRetentionEnforcer:
-    audit_to_delete: int = 0
-    incident_to_delete: int = 0
-    audit_old_count: int = 0
-    incident_old_count: int = 0
+    """Fake matching the chore-quality-pass P1.5 ``RetentionEnforcer`` shape.
+
+    Pre-seeded incident ids returned by ``find_old_incident_ids``; the
+    nulled-columns list returned by ``null_personal_data`` is configurable
+    via ``erased_columns_per_call`` (defaults to a one-element placeholder
+    list so it is non-empty for assertion purposes).
+    """
+
+    incident_ids: list[UUID] = field(default_factory=list)
+    erased_columns_per_call: list[str] = field(
+        default_factory=lambda: [
+            "reporter_first_name",
+            "reporter_last_name",
+            "reporter_email",
+        ]
+    )
     cutoffs_seen: list[datetime] = field(default_factory=list)
+    nulled_ids: list[UUID] = field(default_factory=list)
 
-    async def delete_old_audit_events(self, older_than: datetime) -> int:
+    async def find_old_incident_ids(self, older_than: datetime) -> list[UUID]:
         self.cutoffs_seen.append(older_than)
-        return self.audit_to_delete
+        return list(self.incident_ids)
 
-    async def delete_old_incidents(self, older_than: datetime) -> int:
-        self.cutoffs_seen.append(older_than)
-        return self.incident_to_delete
+    async def null_personal_data(self, incident_id: UUID) -> list[str]:
+        self.nulled_ids.append(incident_id)
+        return list(self.erased_columns_per_call)
 
-    async def count_old_audit_events(self, older_than: datetime) -> int:
-        self.cutoffs_seen.append(older_than)
-        return self.audit_old_count
-
-    async def count_old_incidents(self, older_than: datetime) -> int:
-        self.cutoffs_seen.append(older_than)
-        return self.incident_old_count
+    @classmethod
+    def with_counts(cls, incident_count: int) -> FakeRetentionEnforcer:
+        """Construct an enforcer pre-seeded with ``incident_count`` random ids."""
+        return cls(incident_ids=[uuid4() for _ in range(incident_count)])
 
 
 @dataclass

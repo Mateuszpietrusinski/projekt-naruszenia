@@ -87,6 +87,29 @@ class IncidentMutator(Protocol):
         """Persist supervisory-notification fields (PRD-033)."""
         ...
 
+    async def apply_patch_with_version_check(
+        self,
+        report_id: uuid.UUID,
+        expected_version: int,
+        *,
+        status: IncidentStatus | None,
+        risk_level: RiskLevel | None,
+        supervisory_authority_notified: bool | None,
+        supervisory_notification_date: date | None,
+    ) -> int:
+        """Apply a combined PATCH conditional on ``version=expected_version``.
+
+        Issues a single ``UPDATE incident SET ..., version = version + 1
+        WHERE report_id = :id AND version = :expected`` and returns the
+        affected rowcount (0 means the optimistic-concurrency check failed,
+        per chore-quality-pass P1.4 / design §D3).
+
+        Only the non-``None`` fields are written; the rest are left
+        untouched. The caller is responsible for raising
+        :class:`IncidentVersionConflict` when the return is 0.
+        """
+        ...
+
 
 class AuditEventReader(Protocol):
     """Outbound port: read-only access to the ``audit_event`` table.

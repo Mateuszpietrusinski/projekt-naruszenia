@@ -17,5 +17,47 @@ services:
       timeout: 5s
       retries: 10
 
+  backend:
+    build:
+      # Context is the repo root because pyproject.toml references the
+      # repo-root README via `readme = "../README.md"`. The Dockerfile
+      # paths are written relative to this context.
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: naruszenia-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # The container reaches postgres via the compose network, NOT
+      # localhost. Settings come from these env vars (pydantic-settings
+      # falls back to env when no .env is present inside the container).
+      NARUSZENIA_ENV: development
+      DATABASE_URL: postgresql+asyncpg://naruszenia:naruszenia_dev@postgres:5432/naruszenia
+      JWT_SECRET: change-me-in-production-use-secrets-token-urlsafe-64
+      JWT_ACCESS_TOKEN_TTL_MINUTES: "15"
+      JWT_REFRESH_TOKEN_TTL_DAYS: "7"
+      ATTACHMENTS_DIR: /app/data/attachments
+      MAX_ATTACHMENT_SIZE_MB: "10"
+      INTAKE_RATE_LIMIT_PER_MINUTE: "10"
+      LOGIN_RATE_LIMIT_PER_MINUTE: "5"
+      CORS_ALLOW_ORIGINS: '["http://localhost:5173"]'
+      HOST: 0.0.0.0
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      # Bind-mount source + alembic so uvicorn --reload picks up changes
+      # made on the host. The .venv stays inside the image — the host's
+      # macOS-built .venv would crash on linux/amd64.
+      - ./backend/src:/app/src
+      - ./backend/alembic:/app/alembic
+      - ./backend/alembic.ini:/app/alembic.ini
+      - ./backend/scripts:/app/scripts
+      # Persist uploaded attachments across container restarts.
+      - backend_attachments:/app/data/attachments
+
 volumes:
   postgres_data:
+  backend_attachments:

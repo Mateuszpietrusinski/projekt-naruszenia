@@ -1,10 +1,12 @@
 """Hide-attachment use case (PRD-036).
 
 Toggles :attr:`Attachment.is_hidden`. The persisted row is updated by the
-repository; the use case emits either ``ATTACHMENT_HIDDEN`` or
-``ATTACHMENT_UNHIDDEN`` (mapped through ``INCIDENT_UPDATED`` with a
-``kind`` payload key — see :mod:`download_attachment` for the same
-pattern).
+repository; the use case emits either
+:attr:`AuditEventType.ATTACHMENT_HIDDEN` or
+:attr:`AuditEventType.ATTACHMENT_UNHIDDEN` as first-class event types
+(chore-quality-pass P1.8). Auditors can therefore query
+``WHERE event_type = 'ATTACHMENT_HIDDEN'`` directly without inspecting
+``payload.kind``.
 
 Idempotent: setting ``is_hidden=True`` on an already-hidden row succeeds
 and still writes the audit event, so the caller has a record that the
@@ -59,14 +61,16 @@ def make_hide_attachment(
                 f"Attachment {attachment_id} not found for incident {incident_public_id!r}"
             )
 
+        event_type = (
+            AuditEventType.ATTACHMENT_HIDDEN if is_hidden else AuditEventType.ATTACHMENT_UNHIDDEN
+        )
         await audit_log.append(
             AuditEntry(
-                event_type=AuditEventType.INCIDENT_UPDATED,
+                event_type=event_type,
                 incident_id=incident_id,
                 actor_id=actor_id,
                 actor_ip=actor_ip,
                 payload={
-                    "kind": "ATTACHMENT_HIDDEN" if is_hidden else "ATTACHMENT_UNHIDDEN",
                     "attachment_id": str(attachment_id),
                     "filename_original": updated.filename_original,
                     "incident_public_id": incident_public_id,

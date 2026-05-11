@@ -1,8 +1,15 @@
-"""Use case: ``enforce_retention`` — delete rows beyond the retention window.
+"""Use case: ``enforce_retention`` — null personal-data columns on stale incidents.
 
-PRD-025: rows older than ``policy.max_age_days`` are deleted; a row is
-appended to ``archival_deletion_log`` and an ``ARCHIVAL_DELETION`` audit
-event is written so the deletion is itself documented.
+chore-quality-pass P1.5 / design §D4: the retention pass preserves the
+``audit_event`` register (RODO Art. 33 ust. 5 — the breach register
+outlives the personal data) and only NULLs the personal-data columns on
+``incident``. For each affected incident, one
+``ARCHIVAL_PERSONAL_DATA_ERASED`` audit event is appended with the list
+of erased column names so a future auditor can verify the scope of
+erasure without consulting the code.
+
+A single ``archival_deletion_log`` row is still recorded per scheduled
+run (ops metadata about the job itself, not per-incident).
 """
 
 from __future__ import annotations
@@ -14,12 +21,12 @@ from naruszenia.kernel.observability.audit_event import (
     AuditEventType,
     AuditLog,
 )
+from naruszenia.kernel.shared_kernel.types import IncidentId
 from naruszenia.slices.audit_log.application.ports.driven import (
     DeletionLogWriter,
     RetentionEnforcer,
 )
 from naruszenia.slices.audit_log.application.ports.driving import EnforceRetention
-from naruszenia.slices.audit_log.domain.events import AuditLogAuditEventType
 from naruszenia.slices.audit_log.domain.value_objects import (
     DeletionLogEntry,
     JobResult,
@@ -42,45 +49,48 @@ def make_enforce_retention(
 ) -> EnforceRetention:
     """Build the ``enforce_retention`` callable.
 
-    On non-dry-run: deletes audit_event rows first (FK SET NULL on incident),
-    then incident rows; writes a single ``archival_deletion_log`` entry and
-    one ``ARCHIVAL_DELETION`` audit event. On dry-run: only counts the
-    candidates and returns without mutation.
+    Non-dry-run flow:
+      1. Find every incident older than ``policy.max_age_days``.
+      2. For each, NULL the personal-data columns (no row deletion).
+      3. Append one ``ARCHIVAL_PERSONAL_DATA_ERASED`` audit event per
+         processed incident carrying ``{"erased_columns": [...]}``, with
+         ``actor_id=None`` and ``actor_ip=None`` (system action).
+      4. Record one ``archival_deletion_log`` row capturing the run.
+
+    Dry-run flow: only count the candidates and return without mutation.
+    No ``archival_deletion_log`` entry is written and no audit event is
+    appended (P1.5 spec scenario "Retention dry-run reports the planned
+    diff without writing").
     """
 
     async def _run(*, now: datetime, dry_run: bool = False) -> JobResult:
         """Run the retention pass."""
         cutoff = now - timedelta(days=policy.max_age_days)
+        candidates = await enforcer.find_old_incident_ids(cutoff)
         if dry_run:
-            audit_count = await enforcer.count_old_audit_events(cutoff)
-            incident_count = await enforcer.count_old_incidents(cutoff)
-            return JobResult(affected_count=audit_count + incident_count, dry_run=True)
+            return JobResult(affected_count=len(candidates), dry_run=True)
 
-        audit_deleted = await enforcer.delete_old_audit_events(cutoff)
-        incident_deleted = await enforcer.delete_old_incidents(cutoff)
-        total = audit_deleted + incident_deleted
+        for incident_id in candidates:
+            erased = await enforcer.null_personal_data(incident_id)
+            await audit_log.append(
+                AuditEntry(
+                    event_type=AuditEventType.ARCHIVAL_PERSONAL_DATA_ERASED,
+                    incident_id=IncidentId(incident_id),
+                    actor_id=None,
+                    actor_ip=None,
+                    payload={"erased_columns": list(erased)},
+                ),
+            )
 
         await log_writer.record(
             DeletionLogEntry(
-                deleted_count=total,
-                deleted_from="audit_event+incident",
+                deleted_count=len(candidates),
+                deleted_from="incident.personal_data",
                 deletion_date=now,
                 retention_period_days=policy.max_age_days,
                 executed_by=EXECUTED_BY_SYSTEM,
             ),
         )
-        await audit_log.append(
-            AuditEntry(
-                event_type=AuditEventType(AuditLogAuditEventType.ARCHIVAL_DELETION.value),
-                payload={
-                    "deleted_count": total,
-                    "audit_event_rows": audit_deleted,
-                    "incident_rows": incident_deleted,
-                    "cutoff": cutoff.isoformat(),
-                    "retention_period_days": policy.max_age_days,
-                },
-            ),
-        )
-        return JobResult(affected_count=total, dry_run=False)
+        return JobResult(affected_count=len(candidates), dry_run=False)
 
     return _run

@@ -76,11 +76,12 @@ def build_context(settings: Settings) -> AppContext:
     file_storage = LocalFileStorage(base_dir=settings.attachments_dir)
     mime_validator = MagicMimeValidator()
 
-    rate_limiter: Any | None = None
-    if settings.is_production:
-        from naruszenia.kernel.security.rate_limiter import make_slowapi_limiter
+    # Wire the rate limiter in every environment (chore-quality-pass P1.3 + P1.9).
+    # Per-environment rate values come from Settings; dev gets 10x prod limits so
+    # manual testing is not impeded but the wiring path itself is exercised.
+    from naruszenia.kernel.security.rate_limiter import make_slowapi_limiter
 
-        rate_limiter = make_slowapi_limiter()
+    rate_limiter: Any = make_slowapi_limiter()
 
     return AppContext(
         settings=settings,

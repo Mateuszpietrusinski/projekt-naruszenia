@@ -114,6 +114,60 @@ class _Clock:
 
 
 @dataclass
+class _RateLimitedLimiter:
+    """Slowapi-shaped fake that throttles after ``threshold`` calls.
+
+    The real slowapi limiter cannot run inside FastAPI's TestClient
+    without spinning up a Redis-or-memory backend; this fake replicates
+    the contract surface (``.limit(string)`` returns a decorator) and
+    raises slowapi's ``RateLimitExceeded`` after ``threshold`` invocations
+    of the wrapped endpoint per process. Tests that need the per-IP
+    behaviour configure ``threshold`` explicitly.
+    """
+
+    threshold: int = 30
+    calls: int = 0
+
+    def limit(self, _limit_string: str) -> Any:
+        """Return a decorator that throttles after ``threshold`` calls.
+
+        Uses :func:`functools.wraps` so FastAPI's dependency-injection
+        introspection sees the wrapped function's original signature
+        (otherwise FastAPI would treat ``*args, **kwargs`` as query
+        params and reject every request with 422).
+        """
+        import functools
+
+        def decorator(func: Any) -> Any:
+            @functools.wraps(func)
+            async def wrapper(*args: Any, **kwargs: Any) -> Any:
+                self.calls += 1
+                if self.calls > self.threshold:
+                    from slowapi.errors import RateLimitExceeded
+                    from slowapi.wrappers import Limit
+
+                    # Construct a Limit object compatible with slowapi 0.1.x.
+                    raise RateLimitExceeded(
+                        Limit(
+                            limit=_limit_string,
+                            key_func=lambda: "test",
+                            scope=None,
+                            per_method=False,
+                            methods=None,
+                            error_message=None,
+                            exempt_when=None,
+                            cost=1,
+                            override_defaults=False,
+                        )
+                    )
+                return await func(*args, **kwargs)
+
+            return wrapper
+
+        return decorator
+
+
+@dataclass
 class _State:
     lister: _IncidentLister = field(default_factory=_IncidentLister)
     reader: _IncidentReader = field(default_factory=_IncidentReader)
@@ -124,6 +178,7 @@ class _State:
     send_auth_header: bool = False
     response: Any = None
     responses: list[Any] = field(default_factory=list)
+    limiter: _RateLimitedLimiter | None = None
 
 
 def _require_admin_factory(actor: UserId) -> Callable[..., Awaitable[UserId]]:
@@ -183,7 +238,21 @@ def _build_client(state: _State) -> TestClient:
         require_admin=_require_admin_factory(actor),
     )
     app = FastAPI()
-    app.include_router(build_export_router(deps=deps, config=ExportConfig()))
+    # Register a 429 handler that mirrors the production main.py wiring so
+    # the BDD assertion on the ``{"detail":"rate_limited"}`` envelope holds.
+    from slowapi.errors import RateLimitExceeded
+
+    async def _rate_limited_handler(_req: Any, _exc: RateLimitExceeded) -> Any:
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "rate_limited"},
+            headers={"Retry-After": "60"},
+        )
+
+    app.add_exception_handler(RateLimitExceeded, _rate_limited_handler)
+    app.include_router(build_export_router(deps=deps, config=ExportConfig(), limiter=state.limiter))
     return TestClient(app, raise_server_exceptions=True)
 
 
@@ -482,3 +551,118 @@ def then_every_payload(state: _State, value: int) -> None:
     matching = [e for e in state.audit.entries if e.event_type == AuditEventType.EXPORT_CSV]
     for entry in matching:
         assert (entry.payload or {}).get("row_count") == value
+
+
+# --- P1.7 (CSV escape) + P1.9 (rate-limit) ---------------------------------
+
+
+@given(parsers.parse('a stored incident "{public_id}" with public_id starting with "{prefix}"'))
+def given_incident_formula_prefix(state: _State, public_id: str, prefix: str) -> None:
+    """Insert a snapshot whose ``public_id`` begins with a formula char.
+
+    The CSV projection MUST prefix the cell with ``'`` per P1.7. We use
+    ``public_id`` because it is column 0 of the dump, which keeps the
+    assertion simple.
+    """
+    crafted = f"{prefix}-{public_id}"
+    snap = make_snapshot(public_id=crafted)
+    state.lister.snapshots.append(snap)
+    state.reader.snapshots[crafted] = snap
+
+
+@given(parsers.parse('a stored incident "{public_id}" with public_id "{value}"'))
+def given_incident_plain_public_id(state: _State, public_id: str, value: str) -> None:
+    """Insert a snapshot whose ``public_id`` is a safe ASCII string."""
+    snap = make_snapshot(public_id=value)
+    state.lister.snapshots.append(snap)
+    state.reader.snapshots[value] = snap
+
+
+@given(parsers.parse('a stored incident "{public_id}" with report_date "{iso}"'))
+def given_incident_with_report_date(state: _State, public_id: str, iso: str) -> None:
+    """Insert a snapshot with an explicit ``report_date`` for ISO-cell test."""
+    snap = make_snapshot(public_id=public_id, report_date=datetime.fromisoformat(iso))
+    state.lister.snapshots.append(snap)
+    state.reader.snapshots[public_id] = snap
+
+
+@then(parsers.parse('the CSV cell at row "{needle}" column {col:d} starts with "{prefix}"'))
+def then_csv_cell_starts_with(state: _State, needle: str, col: int, prefix: str) -> None:
+    body = state.response.text
+    lines = [line for line in body.split("\n") if needle in line]
+    assert lines, f"no CSV row containing {needle!r} in body"
+    parts = lines[0].split(",")
+    assert parts[col].startswith(prefix), parts[col]
+
+
+@then(parsers.parse('the CSV cell at row "{needle}" column {col:d} equals "{value}"'))
+def then_csv_cell_equals(state: _State, needle: str, col: int, value: str) -> None:
+    body = state.response.text
+    lines = [line for line in body.split("\n") if needle in line]
+    assert lines, f"no CSV row containing {needle!r} in body"
+    parts = lines[0].split(",")
+    assert parts[col] == value, (parts[col], value)
+
+
+@given(parsers.parse("the export rate limit is {threshold:d} per minute"))
+def given_export_rate_limit(state: _State, threshold: int) -> None:
+    """Install a fake limiter that throttles after ``threshold`` calls."""
+    state.limiter = _RateLimitedLimiter(threshold=threshold)
+
+
+@given(parsers.parse("{n:d} export requests have been made by this admin in the last 60 seconds"))
+def given_n_export_requests(state: _State, n: int, client: TestClient) -> None:
+    """Burn through ``n`` budget slots via repeated CSV GETs."""
+    # Ensure the lister has at least one snapshot so the CSV generator can run
+    # successfully. The audit log will record n EXPORT_CSV events; the 31st
+    # attempt MUST NOT add one.
+    if not state.lister.snapshots:
+        state.lister.snapshots.append(make_snapshot(public_id="AHE-2026-099"))
+    for _ in range(n):
+        resp = client.get("/api/incidents/export.csv", headers=_auth_headers(state))
+        assert resp.status_code == 200, resp.text
+
+
+@given(
+    parsers.parse("{n:d} CSV export requests have been made by this admin in the last 60 seconds")
+)
+def given_n_csv_requests(state: _State, n: int, client: TestClient) -> None:
+    """Alias for the PDF-shared-bucket scenario; same as ``given_n_export_requests``."""
+    given_n_export_requests(state, n, client)
+
+
+@when("the admin issues a 31st export request from the same IP within the minute")
+def when_31st_export(state: _State, client: TestClient) -> None:
+    state.response = client.get("/api/incidents/export.csv", headers=_auth_headers(state))
+
+
+@when("the admin issues a PDF export request from the same IP within the minute")
+def when_pdf_after_budget_exhausted(state: _State, client: TestClient) -> None:
+    # Seed a snapshot the reader can find so the route would otherwise 200 it.
+    snap = make_snapshot(public_id="AHE-2026-099")
+    state.reader.snapshots["AHE-2026-099"] = snap
+    state.response = client.get(
+        "/api/incidents/AHE-2026-099/export-uodo-draft.pdf",
+        headers=_auth_headers(state),
+    )
+
+
+@then(parsers.parse("the export response body is {body}"))
+def then_body_rate_limited(state: _State, body: str) -> None:
+    import json
+
+    assert json.loads(state.response.text) == json.loads(body)
+
+
+@then(parsers.parse('the export response header "{name}" is a positive integer'))
+def then_header_positive_int(state: _State, name: str) -> None:
+    raw = state.response.headers.get(name.lower())
+    assert raw is not None, f"missing {name!r} header"
+    assert int(raw) > 0
+
+
+@then("no EXPORT_CSV audit_event is written for the 31st attempt")
+def then_no_31st_audit(state: _State) -> None:
+    matching = [e for e in state.audit.entries if e.event_type == AuditEventType.EXPORT_CSV]
+    # The 30 successful calls each appended one entry; the 31st must not.
+    assert len(matching) == 30, len(matching)

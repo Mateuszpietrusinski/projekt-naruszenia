@@ -65,7 +65,9 @@ class SessionIncidentLookup:
 
     async def get_incident_id(self, public_id: str) -> IncidentId | None:
         """Look up the internal id for ``public_id``; return ``None`` if absent."""
-        stmt = select(incident_table.c.id).where(incident_table.c.public_id == public_id)
+        # incident PK column is ``report_id`` (not ``id``) — same canonical name used by
+        # `attachment.incident_id FK -> incident.report_id` and `audit_event.incident_id`.
+        stmt = select(incident_table.c.report_id).where(incident_table.c.public_id == public_id)
         result = await self.session.execute(stmt)
         row = result.first()
         if row is None:

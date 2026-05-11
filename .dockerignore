@@ -1,0 +1,30 @@
+# Build-context ignore for the backend image (compose `context: .`).
+# Keep this tight: only README.md + backend/{pyproject,uv.lock,src,alembic,scripts,entrypoint.sh}
+# are actually used by backend/Dockerfile. Everything else just slows the
+# context upload and risks leaking secrets.
+
+frontend/
+docs/
+openspec/
+scripts/
+.claude/
+.git/
+.github/
+node_modules/
+**/node_modules/
+.venv/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.coverage
+**/htmlcov/
+backend/data/
+backend/.env
+backend/.env.local
+.env
+.env.local
+backend/tests/

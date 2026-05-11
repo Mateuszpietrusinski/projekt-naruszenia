@@ -28,6 +28,7 @@ build/
 .eslintcache
 coverage/
 .turbo/
+*.tsbuildinfo
 
 # IDE / editor
 .vscode/

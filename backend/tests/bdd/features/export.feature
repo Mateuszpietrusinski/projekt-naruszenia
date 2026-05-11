@@ -110,3 +110,47 @@ Feature: CSV register dump and UODO ZSI PDF draft export
     Then both export responses have status 200
     And exactly 2 audit_events of type "EXPORT_CSV" are written
     And every EXPORT_CSV audit_event payload has row_count equal to 1
+
+  @PRD-014 @backend
+  Scenario: A CSV cell starting with = is escaped with an apostrophe prefix
+    Given a stored incident "AHE-2026-301" with public_id starting with "=cmd"
+    And an authenticated admin with id "11111111-1111-1111-1111-111111111111" and IP "10.0.0.1"
+    When the admin GETs /api/incidents/export.csv
+    Then the export response status code is 200
+    And the CSV cell at row "=cmd-AHE-2026-301" column 0 starts with "'="
+
+  @PRD-014 @backend
+  Scenario: A CSV cell with safe leading text is not modified
+    Given a stored incident "AHE-2026-302" with public_id "AHE-2026-302"
+    And an authenticated admin with id "11111111-1111-1111-1111-111111111111" and IP "10.0.0.1"
+    When the admin GETs /api/incidents/export.csv
+    Then the export response status code is 200
+    And the CSV cell at row "AHE-2026-302" column 0 equals "AHE-2026-302"
+
+  @PRD-014 @backend
+  Scenario: A CSV ISO-date cell starting with a digit is not modified
+    Given a stored incident "AHE-2026-303" with report_date "2026-05-11T10:00:00+00:00"
+    And an authenticated admin with id "11111111-1111-1111-1111-111111111111" and IP "10.0.0.1"
+    When the admin GETs /api/incidents/export.csv
+    Then the export response status code is 200
+    And the CSV cell at row "AHE-2026-303" column 3 equals "2026-05-11T10:00:00+00:00"
+
+  @PRD-014 @backend
+  Scenario: 31 CSV exports in one minute returns 429 on the 31st
+    Given an authenticated admin with id "11111111-1111-1111-1111-111111111111" and IP "10.0.0.1"
+    And the export rate limit is 30 per minute
+    And 30 export requests have been made by this admin in the last 60 seconds
+    When the admin issues a 31st export request from the same IP within the minute
+    Then the export response status code is 429
+    And the export response body is {"detail":"rate_limited"}
+    And the export response header "Retry-After" is a positive integer
+    And no EXPORT_CSV audit_event is written for the 31st attempt
+
+  @PRD-015 @backend
+  Scenario: PDF export shares the same per-IP rate-limit bucket as CSV
+    Given an authenticated admin with id "11111111-1111-1111-1111-111111111111" and IP "10.0.0.1"
+    And the export rate limit is 30 per minute
+    And 30 CSV export requests have been made by this admin in the last 60 seconds
+    When the admin issues a PDF export request from the same IP within the minute
+    Then the export response status code is 429
+    And the export response body is {"detail":"rate_limited"}

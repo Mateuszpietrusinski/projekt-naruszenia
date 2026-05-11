@@ -154,7 +154,13 @@ def make_incident_router(
         except IncidentValidationError as exc:
             raise HTTPException(
                 status_code=422,
-                detail=str(exc),
+                detail=[
+                    {
+                        "loc": list(exc.loc),
+                        "msg": str(exc),
+                        "type": exc.code,
+                    }
+                ],
             ) from exc
 
         body = SubmitIncidentResponse(

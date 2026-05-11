@@ -45,6 +45,7 @@ from naruszenia.slices.admin_review.domain.entities import (
 )
 from naruszenia.slices.admin_review.domain.exceptions import (
     IncidentNotFound,
+    IncidentVersionConflict,
     NoteTextTooLong,
     SupervisoryDateInFuture,
     SupervisoryDateRequired,
@@ -93,6 +94,7 @@ def wire_admin_review(app: FastAPI, ctx: AppContext) -> None:
         note: object,
         actor: AdminId,
         actor_ip: str | None,
+        expected_version: int | None = None,
     ) -> IncidentDetail:
         async with ctx.session_factory() as session:
             reader = SqlalchemyIncidentReader(session=session)
@@ -111,9 +113,11 @@ def wire_admin_review(app: FastAPI, ctx: AppContext) -> None:
                     note=note,
                     actor=actor,
                     actor_ip=actor_ip,
+                    expected_version=expected_version,
                 )
             except (
                 IncidentNotFound,
+                IncidentVersionConflict,
                 NoteTextTooLong,
                 SupervisoryDateInFuture,
                 SupervisoryDateRequired,
@@ -141,6 +145,9 @@ def wire_admin_review(app: FastAPI, ctx: AppContext) -> None:
         show_incident=show_incident,
         update_incident=update_incident,
         show_audit=show_audit,
-        config=AdminReviewConfig(jwt_config=ctx.jwt_config),
+        config=AdminReviewConfig(
+            jwt_config=ctx.jwt_config,
+            enforce_if_match=ctx.settings.enforce_if_match,
+        ),
     )
     app.include_router(router)

@@ -180,3 +180,48 @@ Feature: Admin review of incident reports
     When the admin GETs "/api/incidents?reporter_email=alice&limit=20&offset=0"
     Then the response status code is 200
     And the response body field "total" equals 1
+
+  @PRD-009 @PRD-010 @backend
+  Scenario: GET response carries the row version as an ETag and JSON field
+    Given the admin is authenticated with a valid access token
+    And an incident with public_id "AHE-2026-042" exists at version 3
+    When the admin GETs "/api/incidents/AHE-2026-042"
+    Then the response status code is 200
+    And the response ETag is for version 3
+    And the response body field "version" equals 3
+
+  @PRD-010 @backend
+  Scenario: PATCH with matching If-Match succeeds and increments version
+    Given the admin is authenticated with a valid access token
+    And an incident with public_id "AHE-2026-100" exists at version 3
+    When the admin PATCHes "/api/incidents/AHE-2026-100" with body {"status":"IN_REVIEW"} and header If-Match "3"
+    Then the response status code is 200
+    And the response ETag is for version 4
+    And the response body field "version" equals 4
+
+  @PRD-010 @backend
+  Scenario: PATCH with stale If-Match returns 409 with diff envelope
+    Given the admin is authenticated with a valid access token
+    And an incident with public_id "AHE-2026-100" exists at version 2 with status "IN_REVIEW"
+    When the admin PATCHes "/api/incidents/AHE-2026-100" with body {"status":"ESCALATED_UODO"} and header If-Match "1"
+    Then the response status code is 409
+    And the response body field "detail" equals "version_conflict"
+    And the response body field "current_version" equals 2
+
+  @PRD-010 @backend
+  Scenario: PATCH without If-Match during deprecation window succeeds with Deprecation header
+    Given the admin is authenticated with a valid access token
+    And an incident with public_id "AHE-2026-100" exists at version 1
+    And the enforce_if_match flag is false
+    When the admin PATCHes "/api/incidents/AHE-2026-100" with body {"status":"IN_REVIEW"}
+    Then the response status code is 200
+    And the response header "deprecation" equals "true"
+
+  @PRD-010 @backend
+  Scenario: PATCH without If-Match after deprecation window returns 428
+    Given the admin is authenticated with a valid access token
+    And an incident with public_id "AHE-2026-100" exists at version 1
+    And the enforce_if_match flag is true
+    When the admin PATCHes "/api/incidents/AHE-2026-100" with body {"status":"IN_REVIEW"}
+    Then the response status code is 428
+    And the response body field "detail" equals "if_match_required"

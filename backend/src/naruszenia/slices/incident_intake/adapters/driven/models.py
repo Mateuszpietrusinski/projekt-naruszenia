@@ -13,9 +13,11 @@ from sqlalchemy import (
     Date,
     DateTime,
     Index,
+    Integer,
     String,
     Table,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, INET, UUID
 
@@ -33,6 +35,10 @@ incident_table: Table = Table(
     Column("report_date", DateTime(timezone=True), nullable=False),
     Column("report_type", Text, nullable=False),
     Column("status", Text, nullable=False, server_default="SUBMITTED"),
+    # chore-quality-pass P1.4: optimistic-concurrency row counter. Defaults to
+    # 1 on every newly inserted incident; the admin-review PATCH endpoint
+    # increments it inside the same UPDATE that mutates the row.
+    Column("version", Integer, nullable=False, server_default=text("1")),
     # Section B
     Column("reporter_anonymous", Boolean, nullable=False),
     Column("reporter_first_name", Text),

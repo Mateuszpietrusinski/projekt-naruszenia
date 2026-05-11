@@ -60,11 +60,16 @@ class UpdateIncident(Protocol):
         note: object,
         actor: AdminId,
         actor_ip: str | None,
+        expected_version: int | None = None,
     ) -> IncidentDetail:
         """Mutate the incident and return the updated detail view.
 
         ``note`` is an :class:`AdminNote` value; typed as ``object`` here to
-        avoid a circular import with ``domain.entities``.
+        avoid a circular import with ``domain.entities``. ``expected_version``
+        is parsed from the request's ``If-Match`` header by the HTTP adapter
+        (chore-quality-pass P1.4); when present and the row's current version
+        differs, :class:`IncidentVersionConflict` is raised. ``None`` means
+        the caller did not send an ``If-Match`` (deprecation window).
         """
         ...
 

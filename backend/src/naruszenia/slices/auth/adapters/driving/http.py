@@ -13,6 +13,7 @@ instances. This module does NOT import from ``naruszenia.app``.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 
@@ -31,12 +32,38 @@ from naruszenia.slices.auth.domain.exceptions import (
     InvalidRefreshTokenError,
 )
 
-__all__ = ["REFRESH_COOKIE_NAME", "AuthDependencies", "build_auth_router"]
+__all__ = [
+    "REFRESH_COOKIE_NAME",
+    "AuthConfig",
+    "AuthDependencies",
+    "build_auth_router",
+]
 
 
 REFRESH_COOKIE_NAME = "refresh_token"
 REFRESH_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60  # 7 days
 _INVALID_CREDENTIALS_BODY = {"detail": "invalid_credentials"}
+
+
+@dataclass(frozen=True)
+class AuthConfig:
+    """Per-deployment configuration handed to the auth router by composition.
+
+    Attributes:
+        login_rate_limit_per_minute: Integer cap on ``POST /api/auth/login``
+            requests per IP per minute. The slowapi limit string is derived
+            from this value as ``f"{login_rate_limit_per_minute}/minute"``.
+            Production default is ``5`` (PRD-018); the composition root may
+            set a higher value in development to avoid impeding manual
+            testing.
+    """
+
+    login_rate_limit_per_minute: int = 5
+
+    @property
+    def login_rate_limit_string(self) -> str:
+        """Return the slowapi limit string for ``POST /api/auth/login``."""
+        return f"{self.login_rate_limit_per_minute}/minute"
 
 
 @dataclass(frozen=True)
@@ -53,7 +80,12 @@ class AuthDependencies:
     logout: Logout
 
 
-def build_auth_router(deps: AuthDependencies) -> APIRouter:
+def build_auth_router(
+    deps: AuthDependencies,
+    *,
+    config: AuthConfig | None = None,
+    limiter: Any | None = None,
+) -> APIRouter:
     """Construct the FastAPI router for the auth slice.
 
     Endpoints close over ``deps`` rather than reading them from the FastAPI
@@ -61,11 +93,17 @@ def build_auth_router(deps: AuthDependencies) -> APIRouter:
 
     Args:
         deps: Bundle of use-case callables wired by the composition root.
+        config: Per-deployment rate-limit policy. When ``None``, defaults to
+            :class:`AuthConfig` (5/minute for production parity).
+        limiter: Optional ``slowapi.Limiter`` instance. When ``None``, no
+            rate-limit decoration is applied — tests substitute a fake
+            limiter or omit the wiring entirely.
 
     Returns:
         An :class:`APIRouter` ready to be mounted at app startup.
     """
     router = APIRouter(prefix="/api/auth", tags=["auth"])
+    config = config or AuthConfig()
 
     def _login_dep() -> Login:
         return deps.login
@@ -76,24 +114,6 @@ def build_auth_router(deps: AuthDependencies) -> APIRouter:
     def _logout_dep() -> Logout:
         return deps.logout
 
-    @router.post(
-        "/login",
-        response_model=AccessTokenResponse,
-        status_code=status.HTTP_200_OK,
-        summary="Admin login",
-        description=(
-            "Verify admin credentials. On success returns an access token in "
-            "the JSON body and sets an httpOnly + SameSite=Strict + Secure "
-            "refresh-token cookie scoped to /api/auth. Rate limited to "
-            "5 req/min/IP (PRD-018)."
-        ),
-        responses={
-            401: {"description": "Invalid credentials (timing-attack resistant)."},
-            403: {"description": "Account inactive."},
-            422: {"description": "Validation error (missing or extra fields)."},
-            429: {"description": "Rate limit exceeded."},
-        },
-    )
     async def login_endpoint(
         request: Request,  # noqa: ARG001 — kept for slowapi decorator wrapping
         body: CredentialsRequest,
@@ -127,6 +147,34 @@ def build_auth_router(deps: AuthDependencies) -> APIRouter:
             access_token=result.access_token,
             expires_in=result.expires_in,
         )
+
+    # chore-quality-pass P1.3 / design.md D6 — slowapi rate limit applied via
+    # the wrapped-function pattern (same as the intake + export slices) so
+    # tests can substitute a fake limiter and the composition root can keep
+    # the limit value in :class:`AuthConfig`.
+    if limiter is not None:
+        login_endpoint = limiter.limit(config.login_rate_limit_string)(login_endpoint)
+
+    router.add_api_route(
+        "/login",
+        login_endpoint,
+        methods=["POST"],
+        response_model=AccessTokenResponse,
+        status_code=status.HTTP_200_OK,
+        summary="Admin login",
+        description=(
+            "Verify admin credentials. On success returns an access token in "
+            "the JSON body and sets an httpOnly + SameSite=Strict + Secure "
+            "refresh-token cookie scoped to /api/auth. Rate limited per "
+            "PRD-018 (default 5 req/min/IP in production)."
+        ),
+        responses={
+            401: {"description": "Invalid credentials (timing-attack resistant)."},
+            403: {"description": "Account inactive."},
+            422: {"description": "Validation error (missing or extra fields)."},
+            429: {"description": "Rate limit exceeded."},
+        },
+    )
 
     @router.post(
         "/refresh",

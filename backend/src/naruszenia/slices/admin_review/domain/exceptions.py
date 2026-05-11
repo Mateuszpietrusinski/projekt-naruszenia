@@ -3,13 +3,17 @@
 The driving HTTP adapter maps these onto specific HTTP status codes:
 ``IncidentNotFound`` → 404, ``InvalidStatusTransition`` → 422,
 ``NoteTextTooLong`` → 422, ``SupervisoryDateRequired`` → 422,
-``SupervisoryDateInFuture`` → 422.
+``SupervisoryDateInFuture`` → 422,
+``IncidentVersionConflict`` → 409 (chore-quality-pass P1.4).
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 __all__ = [
     "IncidentNotFound",
+    "IncidentVersionConflict",
     "InvalidStatusTransition",
     "NoteTextTooLong",
     "SupervisoryDateInFuture",
@@ -48,3 +52,35 @@ class SupervisoryDateInFuture(Exception):
     A future date is meaningless for an event that has already occurred and
     likely indicates a typo in the admin's input.
     """
+
+
+class IncidentVersionConflict(Exception):
+    """Raised when the PATCH ``If-Match`` does not match the row's ``version``.
+
+    The HTTP layer maps this onto HTTP 409 with a diff envelope listing only
+    the fields the client tried to change (per design.md §D3 / OQ1). The
+    payload captures both the current server state and the rejected
+    submission so the frontend can render a side-by-side picker.
+
+    Attributes:
+        current_version: The row's ``version`` value at the time the
+            conflict was detected.
+        current_state: Mapping of the field names the client tried to
+            mutate to the corresponding server-side values.
+        submitted_state: The same field names mapped to the client's
+            (now-rejected) submitted values.
+    """
+
+    def __init__(
+        self,
+        current_version: int,
+        current_state: dict[str, Any],
+        submitted_state: dict[str, Any],
+    ) -> None:
+        """Capture the conflict's full envelope context for the HTTP layer."""
+        super().__init__(
+            f"incident version conflict: server={current_version}",
+        )
+        self.current_version = current_version
+        self.current_state = current_state
+        self.submitted_state = submitted_state

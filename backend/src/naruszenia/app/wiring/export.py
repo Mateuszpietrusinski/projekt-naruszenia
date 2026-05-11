@@ -242,4 +242,11 @@ def wire_export(app: FastAPI, ctx: AppContext) -> None:
         export_uodo_draft_pdf=export_pdf,
         require_admin=require_admin,
     )
-    app.include_router(build_export_router(deps=deps, config=ExportConfig()))
+    # chore-quality-pass P1.9 — pass the slowapi limiter through so the
+    # CSV + PDF endpoints share the per-IP bucket configured in Settings.
+    export_config = ExportConfig(
+        export_rate_limit_per_minute=ctx.settings.export_rate_limit_per_minute,
+    )
+    app.include_router(
+        build_export_router(deps=deps, config=export_config, limiter=ctx.rate_limiter)
+    )

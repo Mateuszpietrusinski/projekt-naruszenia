@@ -1,0 +1,23 @@
+# Keep the build context tight so layer caching is fast and reproducible.
+# The Dockerfile only needs pyproject.toml, uv.lock, src/, alembic/,
+# alembic.ini, scripts/, and entrypoint.sh.
+
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+data/
+.env
+.env.local
+.env.*.local
+tests/
+docs/
+.git/
+.github/
+README.md

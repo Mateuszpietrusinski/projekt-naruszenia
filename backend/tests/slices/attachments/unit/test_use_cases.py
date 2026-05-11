@@ -307,10 +307,16 @@ async def test_download_returns_bytes_and_writes_audit() -> None:
     assert result.bytes == b"%PDF-1.4 bytes"
     assert result.mime_type == "application/pdf"
     assert result.filename_original == "r.pdf"
-    # Audit: download mapped onto INCIDENT_UPDATED with kind=ATTACHMENT_DOWNLOADED.
+    # Audit: chore-quality-pass P1.6 promoted ``ATTACHMENT_DOWNLOADED`` to a
+    # first-class ``AuditEventType``; payload carries the attachment id and
+    # the original filename for the timeline UI.
     assert len(audit.entries) == 1
-    payload = audit.entries[0].payload or {}
-    assert payload.get("kind") == "ATTACHMENT_DOWNLOADED"
+    entry = audit.entries[0]
+    assert entry.event_type.value == "ATTACHMENT_DOWNLOADED"
+    payload = entry.payload or {}
+    assert payload.get("attachment_id")
+    assert payload.get("original_filename") == "r.pdf"
+    assert "kind" not in payload
 
 
 @pytest.mark.asyncio
@@ -380,9 +386,12 @@ async def test_hide_attachment_toggles_and_emits_event() -> None:
     hidden = await hide(_PUBLIC_ID, uploaded.id, True, make_admin_id(), "10.0.0.1")
     assert hidden.is_hidden is True
     entry = cast(FakeAuditLog, bag["audit"]).entries[-1]
-    assert (entry.payload or {}).get("kind") == "ATTACHMENT_HIDDEN"
+    # chore-quality-pass P1.8: first-class event_type, no more payload.kind.
+    assert entry.event_type == AuditEventType.ATTACHMENT_HIDDEN
+    assert "kind" not in (entry.payload or {})
     # Unhide.
     unhidden = await hide(_PUBLIC_ID, uploaded.id, False, make_admin_id(), "10.0.0.1")
     assert unhidden.is_hidden is False
     entry = cast(FakeAuditLog, bag["audit"]).entries[-1]
-    assert (entry.payload or {}).get("kind") == "ATTACHMENT_UNHIDDEN"
+    assert entry.event_type == AuditEventType.ATTACHMENT_UNHIDDEN
+    assert "kind" not in (entry.payload or {})
