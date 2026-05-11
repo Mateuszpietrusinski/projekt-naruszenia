@@ -245,3 +245,11 @@ make_submit_incident(config=intake_config, ...)
 ## Comments
 
 Default: write none. Only add a comment when the WHY is non-obvious. Don't restate WHAT — well-named identifiers do that. Don't reference the current task or PR — that belongs in commit messages.
+
+## Alembic migrations across parallel slices
+
+Each slice owns its own Alembic revision file under `backend/alembic/versions/`. When two or more OpenSpec changes are built in parallel and later merged into `main`, every branch contributes a revision whose `down_revision` points at whatever was head when that branch started — so the merge commit lands a repo with multiple Alembic heads, and `alembic upgrade head` (singular) fails with `Multiple head revisions are present`.
+
+**Rule:** any OpenSpec change that merges two or more slice branches MUST include a task that runs `alembic merge heads -m "<short_label>"` and commits the resulting empty merge revision. Composition-style changes (the ones that wire several slices into `composition.py`) are the canonical place for this task.
+
+The merge revision is empty (`upgrade`/`downgrade` are `pass`) — it only re-links the migration graph. Multiple **roots** (revisions with `down_revision = None`) are fine and remain in place; only the heads are unified.
