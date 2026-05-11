@@ -170,3 +170,7 @@ ESLint + `eslint-plugin-import` enforce these rules.
 | Audit log retention | indefinite | 12 months |
 
 The kernel reads env via `kernel.identity.config.Settings` (Pydantic). Slices and kernel modules MUST NOT read `os.environ` directly — only the kernel config does, and slices receive what they need via `composition.py`.
+
+## System libraries
+
+- The `export` slice uses WeasyPrint to render the UODO ZSI PDF draft. WeasyPrint relies on system libraries (`pango`, `cairo`, `libffi`). macOS: `brew install pango cairo libffi`; Debian/Docker: `apt-get install libpango-1.0-0 libpangoft2-1.0-0 libcairo2`.

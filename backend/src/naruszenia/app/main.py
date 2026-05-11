@@ -26,6 +26,7 @@ from naruszenia.app.wiring import (
     wire_attachments,
     wire_audit_log,
     wire_auth,
+    wire_export,
     wire_intake,
 )
 from naruszenia.kernel.identity.config import Settings, get_settings
@@ -99,6 +100,7 @@ def _register_routers(app: FastAPI, context: AppContext) -> None:
     wire_admin_review(app, context)
     wire_audit_log(app, context)
     wire_attachments(app, context)
+    wire_export(app, context)
 
 
 def _register_security_middleware(app: FastAPI, settings: Settings) -> None:

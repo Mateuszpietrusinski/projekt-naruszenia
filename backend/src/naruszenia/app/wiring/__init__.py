@@ -14,11 +14,13 @@ from naruszenia.app.wiring.admin_review import wire_admin_review
 from naruszenia.app.wiring.attachments import wire_attachments
 from naruszenia.app.wiring.audit_log import wire_audit_log
 from naruszenia.app.wiring.auth import wire_auth
+from naruszenia.app.wiring.export import wire_export
 
 __all__ = [
     "wire_admin_review",
     "wire_attachments",
     "wire_audit_log",
     "wire_auth",
+    "wire_export",
     "wire_intake",
 ]
