@@ -1,0 +1,180 @@
+/*
+ * Design tokens — port-lovable-frontend-ui.
+ *
+ * Single source of truth for the Polish-civic-trust visual language.
+ *
+ * This file replaces the previous chore-frontend-design-system values with
+ * lovable's hue-233 teal-indigo + hue-50 coral OKLCH palette while keeping
+ * every token NAME backward-compatible (so admin features, form
+ * components, StatusBadge, RiskLevelPill, etc. keep their utility
+ * classes). New names introduced by lovable (`--color-surface-tinted`,
+ * `--shadow-civic-*`, etc.) are added below; the Tailwind config exposes
+ * them as utilities (`bg-surface-tinted`, `shadow-civic-md`, …).
+ *
+ * Authoring rules:
+ *   - Colors authored in OKLCH so lightness steps do not drift in hue.
+ *   - Hex values in trailing comments are informational only.
+ *   - Tokens are referenced indirectly via tailwind.config.js theme.extend
+ *     so callers prefer Tailwind utilities over raw `var(--color-...)`.
+ */
+
+:root {
+  /* ----- Brand: primary tonal ramp (h=233, teal-indigo, lovable-anchored) -----
+   * Lovable's `--primary` is at oklch(0.345 0.140 233). We keep our
+   * traditional `primary-600` slot as the canonical interactive surface
+   * but re-anchor the ramp on lovable's values so primary-700/800/900
+   * darken on lovable's curve. AAA contrast (≥7:1) on `text-on-brand`
+   * (white) is preserved at `primary-600` and below.
+   */
+  --color-primary-50: oklch(0.962 0.022 233); /* ≈ #eef2fb — lovable surface-tinted */
+  --color-primary-100: oklch(0.92 0.044 233); /* ≈ #d7defa */
+  --color-primary-200: oklch(0.85 0.072 233); /* ≈ #b1c0f0 */
+  --color-primary-300: oklch(0.74 0.105 233); /* ≈ #7e98df */
+  --color-primary-400: oklch(0.585 0.14 233); /* ≈ #4a6fc9 */
+  --color-primary-500: oklch(0.47 0.16 233); /* ≈ #2a55b1 — lovable accent */
+  --color-primary-600: oklch(0.345 0.14 233); /* ≈ #163d8e — canonical interactive (lovable --primary) */
+  --color-primary-700: oklch(0.28 0.115 233); /* ≈ #112c6b — hover */
+  --color-primary-800: oklch(0.23 0.09 233); /* ≈ #0d2155 — lovable --primary-800 */
+  --color-primary-900: oklch(0.155 0.065 233); /* ≈ #0a1840 — lovable --primary-900 */
+  --color-primary-950: oklch(0.12 0.022 233); /* ≈ #050f2a — lovable --foreground */
+
+  /* ----- Neutral ramp (h=250, near-neutral, tuned for Polish reading) -----
+   * Kept compatible with the previous design-system change so any admin
+   * feature that uses `bg-neutral-50` etc. continues to render. Lovable
+   * does not declare a separate neutral ramp; surface/text aliases at
+   * the bottom of this file map to these.
+   */
+  --color-neutral-0: oklch(1 0 0); /* #ffffff — matches lovable --background */
+  --color-neutral-50: oklch(0.962 0.018 233); /* ≈ #eef2fb — lovable surface-tinted */
+  --color-neutral-100: oklch(0.945 0.014 233); /* ≈ #e6ebf6 — lovable surface-sunken */
+  --color-neutral-200: oklch(0.86 0.018 233); /* ≈ #bdcae0 — lovable --border */
+  --color-neutral-300: oklch(0.82 0.022 233); /* ≈ #aebcd5 — lovable --input */
+  --color-neutral-400: oklch(0.7 0.03 233); /* ≈ #8092b3 — lovable --border-strong */
+  --color-neutral-500: oklch(0.55 0.03 233); /* ≈ #586c91 */
+  --color-neutral-600: oklch(0.44 0.03 233); /* ≈ #44567a */
+  --color-neutral-700: oklch(0.34 0.03 233); /* ≈ #344363 — lovable --muted-foreground */
+  --color-neutral-800: oklch(0.22 0.025 233); /* ≈ #1f2c4a */
+  --color-neutral-900: oklch(0.16 0.025 233); /* ≈ #16213d */
+  --color-neutral-950: oklch(0.12 0.022 233); /* ≈ #0e1730 — lovable --foreground */
+
+  /* ----- Semantic singletons (lovable's values) ----- */
+  --color-success: oklch(0.45 0.14 155); /* lovable --success */
+  --color-warning: oklch(0.62 0.16 75); /* lovable --warning */
+  --color-danger: oklch(0.46 0.21 27); /* lovable --destructive */
+  --color-info: oklch(0.345 0.14 233); /* aligned to primary-600 */
+
+  /* ----- Accent: warm coral micro-ramp (h=50, lovable accent) ----- */
+  --color-accent-500: oklch(0.72 0.16 50); /* lighter coral */
+  --color-accent-600: oklch(0.605 0.18 50); /* lovable --accent canonical */
+  --color-accent-700: oklch(0.5 0.16 50); /* deeper coral */
+  --color-accent-coral: oklch(0.605 0.18 50); /* alias matching the spec naming */
+
+  /* ----- Shadow tokens (lovable civic ramp, primary-tinted at h=233) ----- */
+  --shadow-card:
+    0 1px 3px oklch(0.3 0.08 233 / 0.08),
+    0 1px 2px oklch(0.3 0.08 233 / 0.04);
+  --shadow-elevated:
+    0 8px 24px oklch(0.3 0.08 233 / 0.12),
+    0 2px 8px oklch(0.3 0.08 233 / 0.06);
+
+  /* Lovable civic shadow ramp — registered as `shadow-civic-{sm,md,lg}`. */
+  --shadow-civic-sm: 0 1px 2px 0 oklch(0.3 0.08 233 / 0.06);
+  --shadow-civic-md:
+    0 4px 14px -4px oklch(0.3 0.08 233 / 0.12),
+    0 2px 4px -2px oklch(0.3 0.08 233 / 0.06);
+  --shadow-civic-lg:
+    0 18px 40px -18px oklch(0.3 0.1 233 / 0.22),
+    0 4px 10px -4px oklch(0.3 0.08 233 / 0.08);
+
+  /* ----- Surface aliases ----- */
+  --color-bg-page: var(--color-neutral-0);
+  --color-bg-elevated: var(--color-neutral-0);
+  --color-bg-sunken: var(--color-neutral-100);
+  --color-border: var(--color-neutral-200);
+  --color-border-strong: var(--color-neutral-400);
+
+  /* Lovable surface tokens (new names). */
+  --color-surface: var(--color-neutral-0);
+  --color-surface-tinted: oklch(0.962 0.018 233); /* lovable --surface-tinted */
+  --color-surface-sunken: oklch(0.945 0.014 233); /* lovable --surface-sunken */
+
+  /* ----- Text aliases ----- */
+  --color-text-primary: var(--color-neutral-950); /* AAA on bg-page */
+  --color-text-secondary: var(--color-neutral-700); /* AAA on bg-page */
+  --color-text-muted: var(--color-neutral-700); /* lovable muted-foreground */
+  --color-text-on-brand: oklch(0.99 0.003 233); /* lovable primary-foreground */
+
+  /* Lovable foreground naming alias. */
+  --color-foreground: var(--color-neutral-950);
+  --color-muted-foreground: var(--color-neutral-700);
+  --color-primary-foreground: oklch(0.99 0.003 233);
+
+  /* ----- Type scale: 8 sizes, Perfect-Fourth ratio, fluid clamp() ----- */
+  --font-size-xs: clamp(0.75rem, 0.72rem + 0.15vw, 0.8125rem);
+  --font-size-sm: clamp(0.8125rem, 0.78rem + 0.17vw, 0.875rem);
+  --font-size-base: clamp(1rem, 0.96rem + 0.19vw, 1.0625rem);
+  --font-size-lg: clamp(1.0625rem, 1.02rem + 0.21vw, 1.125rem);
+  --font-size-xl: clamp(1.125rem, 1.05rem + 0.35vw, 1.333rem);
+  --font-size-2xl: clamp(1.333rem, 1.2rem + 0.58vw, 1.777rem);
+  --font-size-3xl: clamp(1.777rem, 1.6rem + 0.8vw, 2.369rem);
+  --font-size-display-xl: clamp(2.369rem, 2.1rem + 1.15vw, 3.157rem);
+  --font-size-display-2xl: clamp(2.8125rem, 2.4rem + 1.6vw, 4rem);
+
+  /* ----- Spacing semantic aliases (on top of 4-px / 8-px raw scale) ----- */
+  --spacing-tight: 1.25rem; /* 20px */
+  --spacing-fluent: 2rem; /* 32px */
+  --spacing-spacious: 3rem; /* 48px */
+  --spacing-section: 5rem; /* 80px */
+
+  /* ----- Radii ----- */
+  --radius-sharp: 2px;
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-modal: 12px;
+
+  /* ----- Motion: durations + easings ----- */
+  --duration-instant: 80ms;
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --easing-out: cubic-bezier(0, 0, 0.2, 1);
+  --easing-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --easing-emphasis: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * Dark-mode infrastructure: respect OS preference, no manual toggle.
+ * Lovable's dark-mode values are ported verbatim; the surface + text
+ * aliases below them remap to the dark neutrals so any existing
+ * component that uses `bg-page`/`text-primary` flips correctly.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg-page: oklch(0.16 0.022 233);
+    --color-bg-elevated: oklch(0.21 0.03 233);
+    --color-bg-sunken: oklch(0.14 0.02 233);
+    --color-border: oklch(0.32 0.03 233);
+    --color-border-strong: oklch(0.45 0.04 233);
+    --color-text-primary: oklch(0.965 0.008 233);
+    --color-text-secondary: oklch(0.85 0.015 233);
+    --color-text-muted: oklch(0.74 0.02 233);
+    --color-text-on-brand: oklch(0.16 0.025 233);
+
+    --color-foreground: oklch(0.965 0.008 233);
+    --color-muted-foreground: oklch(0.74 0.02 233);
+    --color-primary-foreground: oklch(0.16 0.025 233);
+
+    --color-surface: oklch(0.2 0.028 233);
+    --color-surface-tinted: oklch(0.23 0.034 233);
+    --color-surface-sunken: oklch(0.14 0.02 233);
+
+    --color-primary-50: oklch(0.23 0.034 233);
+    --color-primary-100: oklch(0.26 0.04 233);
+    --color-primary-200: oklch(0.32 0.05 233);
+    --color-primary-500: oklch(0.62 0.115 233);
+    --color-primary-600: oklch(0.78 0.115 233);
+    --color-primary-700: oklch(0.7 0.105 233);
+    --color-primary-800: oklch(0.55 0.09 233);
+    --color-primary-900: oklch(0.4 0.07 233);
+  }
+}

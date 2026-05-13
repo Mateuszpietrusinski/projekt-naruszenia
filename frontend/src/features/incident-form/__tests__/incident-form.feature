@@ -6,7 +6,7 @@ Feature: Public breach-report form
   @PRD-001 @frontend
   Scenario: Visitor reaches /report without a login prompt
     Given the visitor opens the breach-report form
-    Then the document contains a heading "Zgłoszenie naruszenia"
+    Then the document contains a heading "Formularz zgłoszenia"
     And no login form is rendered
     And the form contains at least 30 labelled inputs
 

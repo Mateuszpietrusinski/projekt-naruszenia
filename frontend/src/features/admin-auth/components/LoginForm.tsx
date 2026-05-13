@@ -137,7 +137,7 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps): JSX.Element {
       {state.generalError !== null ? (
         <p
           role="alert"
-          className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+          className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
         >
           {state.generalError}
         </p>
@@ -146,15 +146,16 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps): JSX.Element {
       <div>
         <label
           htmlFor="login-email"
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-foreground"
         >
-          Email
+          Adres e-mail
         </label>
         <input
           id="login-email"
           type="email"
-          autoComplete="username"
-          className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          autoComplete="email"
+          placeholder="iod@organizacja.pl"
+          className="mt-2 block w-full rounded-md border border-border bg-surface px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:border-primary-600 focus:outline-none"
           aria-invalid={errors.email !== undefined}
           aria-describedby={errors.email ? "login-email-error" : undefined}
           aria-required="true"
@@ -169,7 +170,7 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps): JSX.Element {
       <div>
         <label
           htmlFor="login-password"
-          className="block text-sm font-medium text-slate-800"
+          className="block text-sm font-medium text-foreground"
         >
           Hasło
         </label>
@@ -177,7 +178,8 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps): JSX.Element {
           id="login-password"
           type="password"
           autoComplete="current-password"
-          className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          placeholder="••••••••"
+          className="mt-2 block w-full rounded-md border border-border bg-surface px-3 py-2.5 text-base text-foreground placeholder:text-muted-foreground focus:border-primary-600 focus:outline-none"
           aria-invalid={errors.password !== undefined}
           aria-describedby={errors.password ? "login-password-error" : undefined}
           aria-required="true"
@@ -194,7 +196,7 @@ export function LoginForm({ onLoginSuccess }: LoginFormProps): JSX.Element {
         variant="primary"
         disabled={disableSubmit}
         isLoading={isSubmitting}
-        className="w-full"
+        className="w-full bg-primary-600 text-text-on-brand shadow-civic-md hover:bg-primary-700"
       >
         {cooldownActive
           ? `Zaloguj (${state.cooldownSeconds} s)`

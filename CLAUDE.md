@@ -196,3 +196,5 @@ npm run build                           # production build
 | Add a PRD requirement | `docs/prd.md` (assign a new `PRD-###`) and add an acceptance test |
 | Add a database migration | `backend/alembic/versions/` (use `alembic revision --autogenerate -m "..."`) |
 | Wire a new component | `backend/src/naruszenia/app/composition.py` |
+| Touch design tokens | `frontend/src/shared/design-tokens.css` + `frontend/tailwind.config.js` `theme.extend` |
+| Edit landing page copy | `frontend/src/pages/landing-copy.ts` |

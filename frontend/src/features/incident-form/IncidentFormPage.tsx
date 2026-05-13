@@ -1,23 +1,21 @@
 /* global Event, CustomEvent */
 /**
- * Public route component for `/report`.
+ * Public route component for `/report` — port-lovable-frontend-ui shell.
  *
- * Wires `useIncidentForm` + `useSubmitIncident` together, renders the
- * sections A → B → C → D → E → F → G → H → J inside a single
- * `<FormProvider>`, and switches to `<ConfirmationView>` once the mutation
- * succeeds.
+ * Outer shell mirrors lovable's report-page chrome:
+ *   <SkipToMain> → <AppHeader> → <main> → back-link + h1 + intro +
+ *   72h callout → <form> body → <AppFooter>
  *
- * Two cross-cutting affordances live here so individual sections stay
- * single-responsibility:
- *  1. Skip link "Pomiń do treści" — anchors to Section A for keyboard users.
- *  2. Page-level live region — single `<output role="status">` that
- *     surfaces non-form messages (network failure, rate-limit countdown,
- *     copy-to-clipboard announcement dispatched by `CopyPublicIdButton`).
- *
- * @see openspec/changes/frontend-public-form/design.md §D2, §D8, §D9
+ * The existing form body (sections A–J, schemas, hooks, submit logic) is
+ * preserved unchanged. Only the page-level shell is rewritten.
  */
 import { useEffect, useState } from "react";
 import { FormProvider } from "react-hook-form";
+import { Link } from "react-router-dom";
+
+import { AppFooter } from "@/shared/ui/AppFooter";
+import { AppHeader } from "@/shared/ui/AppHeader";
+import { SkipToMain } from "@/shared/ui/SkipToMain";
 
 import { ConfirmationView } from "./ConfirmationView";
 import { SectionA_Meta } from "./components/SectionA_Meta";
@@ -36,6 +34,26 @@ import {
 import { useIncidentForm } from "./hooks/useIncidentForm";
 import { useSubmitIncident } from "./hooks/useSubmitIncident";
 
+function ClockIcon(): JSX.Element {
+  return (
+    <svg
+      aria-hidden="true"
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="mt-0.5 shrink-0 text-primary-700"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <polyline points="12 6 12 12 16 14" />
+    </svg>
+  );
+}
+
 export function IncidentFormPage(): JSX.Element {
   const { methods, mode, setMode, publicId, setPublicId, reset } =
     useIncidentForm();
@@ -44,7 +62,6 @@ export function IncidentFormPage(): JSX.Element {
 
   const [liveMessage, setLiveMessage] = useState("");
 
-  // Listen for custom announcements emitted by CopyPublicIdButton.
   useEffect(() => {
     function handler(event: Event): void {
       const detail = (event as CustomEvent<AnnounceEventDetail>).detail;
@@ -58,89 +75,82 @@ export function IncidentFormPage(): JSX.Element {
     };
   }, []);
 
-  // Mirror the hook's generalError into the live region so screen readers
-  // hear it. We intentionally overwrite earlier announcements — the latest
-  // page-level status is what the user needs to act on.
   useEffect(() => {
     if (generalError) {
       setLiveMessage(generalError);
     }
   }, [generalError]);
 
-  if (mode === "confirmed" && publicId) {
-    return (
-      <main
-        aria-labelledby="incident-form-heading"
-        className="mx-auto max-w-3xl px-6 py-12"
-      >
-        <h1
-          id="incident-form-heading"
-          className="text-3xl font-bold tracking-tight"
-        >
-          Zgłoszenie naruszenia
-        </h1>
-        <output
-          role="status"
-          aria-live="polite"
-          className="sr-only block"
-        >
-          {liveMessage}
-        </output>
-        <ConfirmationView publicId={publicId} onReset={reset} />
-      </main>
-    );
-  }
-
   return (
-    <main
-      aria-labelledby="incident-form-heading"
-      className="mx-auto max-w-3xl px-6 py-12"
-    >
-      <a
-        href="#section-a"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-blue-700 focus:px-3 focus:py-2 focus:text-white"
-      >
-        Pomiń do treści
-      </a>
-      <h1
-        id="incident-form-heading"
-        className="text-3xl font-bold tracking-tight"
-      >
-        Zgłoszenie naruszenia
-      </h1>
-      <p className="mt-2 text-sm text-slate-600">
-        Wypełnij sekcje A–J. Pola oznaczone gwiazdką (*) są wymagane. Po
-        wysłaniu otrzymasz numer zgłoszenia (np. AHE-2026-042).
-      </p>
-
-      <output
-        role="status"
-        aria-live="polite"
-        className="mt-4 block min-h-[1.5rem] text-sm text-slate-700"
-      >
-        {liveMessage}
-      </output>
-
-      <FormProvider {...methods}>
-        <form
-          noValidate
-          onSubmit={methods.handleSubmit(onSubmit)}
-          className="mt-6 space-y-6"
+    <div className="min-h-screen bg-background text-foreground">
+      <SkipToMain />
+      <AppHeader />
+      <main id="tresc" className="mx-auto max-w-3xl px-5 py-16">
+        <Link
+          to="/"
+          className="text-sm text-muted-foreground hover:text-foreground"
         >
-          <SectionA_Meta />
-          <SectionB_Reporter />
-          <SectionC_Organisation />
-          <SectionD_Description />
-          <SectionE_Category />
-          <SectionF_Data />
-          <SectionG_Risk />
-          <SectionH_Actions />
-          <SectionJ_Consent
-            isSubmitting={isSubmitting}
-            cooldownSeconds={cooldownSeconds}
-          />
-        </form>
-      </FormProvider>
-    </main>
+          ← Powrót na stronę główną
+        </Link>
+        <h1 id="incident-form-heading" className="mt-4 text-foreground">
+          Formularz zgłoszenia
+        </h1>
+        <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+          Formularz składa się z dziesięciu sekcji (A–J). Możesz pozostać
+          anonimowy/a — w trybie anonimowym nie zbieramy adresu e-mail ani
+          danych identyfikujących zgłaszającego.
+        </p>
+        <div className="mt-8 flex items-start gap-4 rounded-xl border-l-4 border-primary-600 bg-primary-50 p-5 text-sm text-primary-900">
+          <ClockIcon />
+          <div>
+            <strong>Termin 72 godzin (RODO Art. 33(1)).</strong>{" "}
+            Naruszenie ochrony danych musi być zgłoszone do Prezesa UODO
+            w terminie 72 godzin od stwierdzenia. Termin jest
+            nieprzekraczalny — jeśli go przekraczasz, formularz prowadzi
+            przez wymagane uzasadnienie opóźnienia.
+          </div>
+        </div>
+
+        {mode === "confirmed" && publicId ? (
+          <>
+            <output role="status" aria-live="polite" className="sr-only block">
+              {liveMessage}
+            </output>
+            <ConfirmationView publicId={publicId} onReset={reset} />
+          </>
+        ) : (
+          <>
+            <output
+              role="status"
+              aria-live="polite"
+              className="mt-6 block min-h-[1.5rem] text-sm text-muted-foreground"
+            >
+              {liveMessage}
+            </output>
+            <FormProvider {...methods}>
+              <form
+                noValidate
+                onSubmit={methods.handleSubmit(onSubmit)}
+                className="mt-6 space-y-6"
+              >
+                <SectionA_Meta />
+                <SectionB_Reporter />
+                <SectionC_Organisation />
+                <SectionD_Description />
+                <SectionE_Category />
+                <SectionF_Data />
+                <SectionG_Risk />
+                <SectionH_Actions />
+                <SectionJ_Consent
+                  isSubmitting={isSubmitting}
+                  cooldownSeconds={cooldownSeconds}
+                />
+              </form>
+            </FormProvider>
+          </>
+        )}
+      </main>
+      <AppFooter />
+    </div>
   );
 }

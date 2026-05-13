@@ -205,7 +205,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario, AfterEachScenario }) =
           jsonResponse(200, { access_token: "in-memory-jwt", expires_in: 900 }),
         );
         mountLogin();
-        expect(screen.getByRole("heading", { name: /Panel administratora/iu }))
+        expect(screen.getByRole("heading", { name: /Panel IOD/iu }))
           .toBeInTheDocument();
       });
       And(
@@ -221,7 +221,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario, AfterEachScenario }) =
           jsonResponse(200, { access_token: "in-memory-jwt", expires_in: 900 }),
         );
         const user = userEvent.setup();
-        await user.type(screen.getByLabelText(/Email/iu), "dpo@example.com");
+        await user.type(screen.getByLabelText(/e-?mail/iu), "dpo@example.com");
         await user.type(screen.getByLabelText(/Hasło/iu), "Sup3rS3cret!");
       });
       And('the admin clicks "Zaloguj"', async () => {
@@ -230,7 +230,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario, AfterEachScenario }) =
           jsonResponse(200, { access_token: "in-memory-jwt", expires_in: 900 }),
         );
         const user = userEvent.setup();
-        await user.type(screen.getByLabelText(/Email/iu), "dpo@example.com");
+        await user.type(screen.getByLabelText(/e-?mail/iu), "dpo@example.com");
         await user.type(screen.getByLabelText(/Hasło/iu), "Sup3rS3cret!");
         await user.click(screen.getByRole("button", { name: /^Zaloguj/iu }));
         await waitFor(() => {
@@ -287,7 +287,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario, AfterEachScenario }) =
             jsonResponse(401, { detail: "invalid_credentials" }),
           );
           const user = userEvent.setup();
-          await user.type(screen.getByLabelText(/Email/iu), "dpo@example.com");
+          await user.type(screen.getByLabelText(/e-?mail/iu), "dpo@example.com");
           await user.type(screen.getByLabelText(/Hasło/iu), "wrong");
           await user.click(screen.getByRole("button", { name: /^Zaloguj/iu }));
         },
@@ -302,11 +302,11 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario, AfterEachScenario }) =
           jsonResponse(401, { detail: "invalid_credentials" }),
         );
         const user = userEvent.setup();
-        await user.type(screen.getByLabelText(/Email/iu), "dpo@example.com");
+        await user.type(screen.getByLabelText(/e-?mail/iu), "dpo@example.com");
         await user.type(screen.getByLabelText(/Hasło/iu), "wrong");
         await user.click(screen.getByRole("button", { name: /^Zaloguj/iu }));
         await waitFor(() => {
-          expect(screen.getByLabelText(/Email/iu)).toBeInTheDocument();
+          expect(screen.getByLabelText(/e-?mail/iu)).toBeInTheDocument();
         });
       });
       And('an inline error reads "Nieprawidłowy email lub hasło"', async () => {
@@ -315,7 +315,7 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario, AfterEachScenario }) =
           jsonResponse(401, { detail: "invalid_credentials" }),
         );
         const user = userEvent.setup();
-        await user.type(screen.getByLabelText(/Email/iu), "dpo@example.com");
+        await user.type(screen.getByLabelText(/e-?mail/iu), "dpo@example.com");
         await user.type(screen.getByLabelText(/Hasło/iu), "wrong");
         await user.click(screen.getByRole("button", { name: /^Zaloguj/iu }));
         await waitFor(() => {

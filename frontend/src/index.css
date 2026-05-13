@@ -1,14 +1,175 @@
+/* Design tokens MUST load before Tailwind so :root custom properties are
+ * available when Tailwind utilities resolve at build time AND at runtime. */
+@import "./shared/design-tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Self-hosted Inter variable font (v4.0+ static .woff2).
+ * GDPR constraint: zero requests to fonts.googleapis.com / fonts.gstatic.com
+ * (LG München I 2022 ruling, docs/research/2026-ui-trends.md §2).
+ * `font-display: swap` shows the Noto Sans fallback during the cold-start
+ * fetch; both faces ship CE-Latin coverage so Polish diacritics never miss.
+ */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/Inter-Variable.woff2") format("woff2-variations");
+}
+
 :root {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.5;
+  font-family: Inter, "Noto Sans", system-ui, -apple-system, sans-serif;
+  font-size: var(--font-size-base);
+  line-height: 1.65;
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-page);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 body {
   margin: 0;
+}
+
+/*
+ * Inter feature settings (lovable port): `ss01` stylistic alternates +
+ * `cv11` disambiguates `l/I/1` — improves Polish text legibility.
+ */
+html {
+  font-feature-settings: "ss01", "cv11";
+}
+
+/*
+ * Selection — primary-200 tint with near-black text. Mirrors lovable.
+ */
+::selection {
+  background-color: var(--color-primary-200);
+  color: var(--color-primary-950);
+}
+
+/*
+ * Heading-weight scale (port-lovable-frontend-ui §D9).
+ * Fluid clamp() with negative letter-spacing for the dense civic register.
+ */
+h1 {
+  font-size: clamp(2.625rem, 4.4vw + 1rem, 4rem);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  font-weight: 900;
+}
+
+h2 {
+  font-size: clamp(1.875rem, 2.4vw + 1rem, 2.625rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 800;
+}
+
+h3 {
+  font-size: clamp(1.25rem, 0.8vw + 1rem, 1.5rem);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+}
+
+/*
+ * Global focus indicator — SC 2.4.13 AAA geometry.
+ * 2px solid outline in primary-600 + 3px offset achieves ≥3:1 contrast on
+ * every surface in the design system. `outline` (not `box-shadow`) survives
+ * Windows High Contrast (forced-colors) substitution. The `:focus:not(:focus-visible)`
+ * rule suppresses the mouse-click focus ring so keyboard-only users get the
+ * affordance and pointer users do not see noisy outlines.
+ */
+:focus-visible {
+  outline: 2px solid var(--color-primary-600);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/*
+ * SC 2.3.3 / 1.4.2 — collapse every transition + animation to 1ms when the
+ * user OS-signals reduced motion. Single source of truth: no component opts
+ * out. Loading indicators on the landing page deliberately avoid keyframed
+ * spinners so the 1ms override does not break information conveyance.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * View Transitions API — native cross-fade on same-origin navigation
+ * (port-lovable-frontend-ui §D11). Chromium-supported; Firefox falls back
+ * to instant navigation. Reduced-motion collapses the fade via the
+ * universal selector override above.
+ */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+}
+
+/*
+ * Breathing-orb decoration (port-lovable-frontend-ui §D10).
+ * Mirrors lovable's `@keyframes breathe` + `.orb-breathe`. Used by the
+ * hero's decorative radial-gradient orb. CSS-only, no JS, no animation
+ * library. Reduced-motion override collapses the animation below.
+ */
+@keyframes breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) scale(1.04);
+    opacity: 0.75;
+  }
+}
+
+.orb-breathe {
+  animation: breathe 8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-breathe {
+    animation: none !important;
+  }
+}
+
+/*
+ * FAQ accordion — native <details>/<summary> with rotating chevron.
+ */
+details.faq > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details.faq > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.faq > summary .chev {
+  transition: transform 200ms ease;
+}
+
+details.faq[open] > summary .chev {
+  transform: rotate(90deg);
 }

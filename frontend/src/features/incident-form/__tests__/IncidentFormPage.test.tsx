@@ -3,7 +3,7 @@
  * Vitest suite for the assembled `IncidentFormPage`.
  *
  * Smoke-renders the page inside the providers it needs and asserts:
- *  - The h1 reads "Zgłoszenie naruszenia".
+ *  - The h1 reads "Formularz zgłoszenia" (port-lovable-frontend-ui shell).
  *  - At least 30 labelled form controls render across sections A–J.
  *  - The anonymous toggle controls visibility of the four identity fields.
  *  - The DPO toggle swaps the two contact blocks (controller ↔ dpo).
@@ -37,7 +37,7 @@ describe("IncidentFormPage", () => {
   it("renders the top-level heading", () => {
     renderPage();
     expect(
-      screen.getByRole("heading", { name: /Zgłoszenie naruszenia/iu, level: 1 }),
+      screen.getByRole("heading", { name: /Formularz zgłoszenia/iu, level: 1 }),
     ).toBeInTheDocument();
   });
 

@@ -107,13 +107,13 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario, AfterEachScenario }) =
     Given("the visitor opens the breach-report form", () => {
       mountPage();
       expect(
-        screen.getByRole("heading", { name: /Zgłoszenie naruszenia/iu, level: 1 }),
+        screen.getByRole("heading", { name: /Formularz zgłoszenia/iu, level: 1 }),
       ).toBeInTheDocument();
     });
-    Then('the document contains a heading "Zgłoszenie naruszenia"', () => {
+    Then('the document contains a heading "Formularz zgłoszenia"', () => {
       mountPage();
       expect(
-        screen.getByRole("heading", { name: /Zgłoszenie naruszenia/iu, level: 1 }),
+        screen.getByRole("heading", { name: /Formularz zgłoszenia/iu, level: 1 }),
       ).toBeInTheDocument();
     });
     And("no login form is rendered", () => {
