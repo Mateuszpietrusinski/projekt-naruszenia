@@ -11,7 +11,6 @@ import { useFormContext, useWatch } from "react-hook-form";
 
 import { Field } from "@/shared/ui/Field";
 import { Fieldset } from "@/shared/ui/Fieldset";
-import { InlineError } from "@/shared/ui/InlineError";
 
 import type { IncidentReportInput } from "../schemas/IncidentReportSchema";
 
