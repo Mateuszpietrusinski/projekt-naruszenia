@@ -57,14 +57,14 @@ html {
  */
 h1 {
   font-size: clamp(2.625rem, 4.4vw + 1rem, 4rem);
-  line-height: 1.04;
+  line-height: 1.2;
   letter-spacing: -0.04em;
   font-weight: 900;
 }
 
 h2 {
   font-size: clamp(1.875rem, 2.4vw + 1rem, 2.625rem);
-  line-height: 1.1;
+  line-height: 1.25;
   letter-spacing: -0.025em;
   font-weight: 800;
 }
@@ -152,6 +152,27 @@ h3 {
   .orb-breathe {
     animation: none !important;
   }
+}
+
+/*
+ * Select — custom chevron replaces native OS arrow so we can control
+ * its position. Arrow sits 12px from the right edge (default is ~4px).
+ */
+.select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+}
+
+/*
+ * Cursor pointer on native date/time/color picker icons.
+ * ::-webkit-calendar-picker-indicator covers Chrome/Edge/Safari.
+ */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
 }
 
 /*

@@ -47,8 +47,7 @@ export function AppHeader(): JSX.Element {
   return (
     <header
       role="banner"
-      className="sticky top-0 z-40 border-b border-border bg-background/85"
-      style={{ backdropFilter: "saturate(1.4)" }}
+      className="sticky top-0 z-40 border-b border-border bg-background backdrop-blur-md backdrop-saturate-150"
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
         <Link
@@ -72,25 +71,25 @@ export function AppHeader(): JSX.Element {
         >
           <Link
             to="/"
-            className="rounded-md px-3 py-2 text-muted-foreground hover:bg-surface-tinted hover:text-foreground"
+            className="rounded-md border-b-2 border-transparent px-3 py-2 text-muted-foreground hover:border-current hover:bg-surface-tinted hover:text-foreground"
           >
             Strona główna
           </Link>
-          <Link
-            to="/#jak-to-dziala"
-            className="hidden rounded-md px-3 py-2 text-muted-foreground hover:bg-surface-tinted hover:text-foreground md:inline-block"
+          <a
+            href="/#jak-to-dziala"
+            className="hidden rounded-md border-b-2 border-transparent px-3 py-2 text-muted-foreground hover:border-current hover:bg-surface-tinted hover:text-foreground md:inline-block"
           >
             Jak to działa
-          </Link>
-          <Link
-            to="/#faq"
-            className="hidden rounded-md px-3 py-2 text-muted-foreground hover:bg-surface-tinted hover:text-foreground md:inline-block"
+          </a>
+          <a
+            href="/#faq"
+            className="hidden rounded-md border-b-2 border-transparent px-3 py-2 text-muted-foreground hover:border-current hover:bg-surface-tinted hover:text-foreground md:inline-block"
           >
             FAQ
-          </Link>
+          </a>
           <Link
             to="/admin/login"
-            className="hidden rounded-md px-3 py-2 text-muted-foreground hover:bg-surface-tinted hover:text-foreground sm:inline-block"
+            className="hidden rounded-md border-b-2 border-transparent px-3 py-2 text-muted-foreground hover:border-current hover:bg-surface-tinted hover:text-foreground sm:inline-block"
           >
             Panel IOD
           </Link>

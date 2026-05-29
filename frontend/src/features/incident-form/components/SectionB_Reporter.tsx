@@ -34,17 +34,24 @@ export function SectionB_Reporter(): JSX.Element {
 
   return (
     <Fieldset id="section-b" legend="B. Zgłaszający">
-      <Field
-        label="Zgłoszenie anonimowe"
-        htmlFor="reporter_anonymous"
-        hint="Po zaznaczeniu pola identyfikacyjne nie zostaną zapisane."
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("reporter_anonymous")}
-        />
-      </Field>
+      <div>
+        <label
+          htmlFor="reporter_anonymous"
+          className="flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-800"
+        >
+          <input
+            type="checkbox"
+            id="reporter_anonymous"
+            className={checkboxClasses}
+            aria-describedby="reporter_anonymous-hint"
+            {...register("reporter_anonymous")}
+          />
+          <span>Zgłoszenie anonimowe</span>
+        </label>
+        <small id="reporter_anonymous-hint" className="mt-1 block text-xs text-slate-600">
+          Po zaznaczeniu pola identyfikacyjne nie zostaną zapisane.
+        </small>
+      </div>
 
       {!anonymous ? (
         <>
@@ -109,7 +116,7 @@ export function SectionB_Reporter(): JSX.Element {
             error={errors.reporter_role?.message}
           >
             <select className={selectClasses} {...register("reporter_role")}>
-              <option value="">— wybierz —</option>
+              <option value="" disabled>— wybierz —</option>
               {REPORTER_ROLE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}

@@ -331,7 +331,7 @@ export function IncidentPatchForm({
           aria-describedby="patch-note-counter"
           {...register("internal_note")}
         />
-        <p id="patch-note-counter" className="mt-1 text-xs text-slate-500">
+        <p id="patch-note-counter" className="mt-1 text-xs text-slate-600">
           Pozostało {remainingNoteChars} znaków.
         </p>
         {errors.internal_note?.message ? (
@@ -348,7 +348,7 @@ export function IncidentPatchForm({
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
-            className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+            className="h-6 w-6 shrink-0 cursor-pointer rounded border-slate-300 text-blue-700 focus:ring-blue-600"
             {...register("supervisory_authority_notified")}
           />
           <span>Zgłoszono do UODO</span>

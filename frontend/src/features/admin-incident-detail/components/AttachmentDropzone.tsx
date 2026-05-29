@@ -197,7 +197,7 @@ export function AttachmentDropzone({
         ].join(" ")}
       >
         <p>Przeciągnij plik tutaj lub kliknij, aby wybrać.</p>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-slate-600">
           Maks. 10 MB. Dozwolone: PDF, PNG, JPG, GIF, TXT, DOC, DOCX.
         </p>
         <input
@@ -227,7 +227,7 @@ export function AttachmentDropzone({
                 aria-label="Postęp wysyłania"
                 className="w-full"
               />
-              <p className="text-xs text-slate-500">{pct()}%</p>
+              <p className="text-xs text-slate-600">{pct()}%</p>
             </>
           ) : null}
           {state.error !== null ? (

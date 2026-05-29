@@ -15,6 +15,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { Field } from "@/shared/ui/Field";
 import { Fieldset } from "@/shared/ui/Fieldset";
 import { InlineError } from "@/shared/ui/InlineError";
+import { RequiredMarker } from "@/shared/ui/RequiredMarker";
 
 import type { IncidentReportInput } from "../schemas/IncidentReportSchema";
 import { POTENTIAL_CONSEQUENCE_OPTIONS } from "../schemas/enums";
@@ -52,11 +53,12 @@ export function SectionG_Risk(): JSX.Element {
       </Field>
 
       <fieldset
+        role="group"
         aria-describedby={consequencesErrorId}
         aria-invalid={Boolean(consequencesError)}
       >
         <legend className="text-sm font-medium text-slate-800">
-          Potencjalne skutki naruszenia dla osób fizycznych *
+          Potencjalne skutki naruszenia dla osób fizycznych<RequiredMarker />
         </legend>
         <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
           {POTENTIAL_CONSEQUENCE_OPTIONS.map((option) => (
@@ -94,17 +96,22 @@ export function SectionG_Risk(): JSX.Element {
         />
       </Field>
 
-      <Field
-        label="Czy osoby, których dane dotyczą, zostały (lub zostaną) powiadomione (art. 34 RODO)?"
-        htmlFor="subjects_notified"
-        error={errors.subjects_notified?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("subjects_notified")}
-        />
-      </Field>
+      <div>
+        <label htmlFor="subjects_notified" className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+          <input
+            type="checkbox"
+            id="subjects_notified"
+            className={checkboxClasses}
+            aria-invalid={Boolean(errors.subjects_notified)}
+            aria-describedby={errors.subjects_notified ? "subjects_notified-error" : undefined}
+            {...register("subjects_notified")}
+          />
+          <span>Czy osoby, których dane dotyczą, zostały (lub zostaną) powiadomione (art. 34 RODO)?</span>
+        </label>
+        {errors.subjects_notified?.message && (
+          <InlineError id="subjects_notified-error">{errors.subjects_notified.message}</InlineError>
+        )}
+      </div>
 
       {!subjectsNotified ? (
         <Field

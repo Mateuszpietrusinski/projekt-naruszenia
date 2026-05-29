@@ -173,7 +173,7 @@ export function SelfAssessment(): JSX.Element {
                 onChange={() => {
                   handleStep1Change(option.value);
                 }}
-                className="mt-1 h-4 w-4 rounded-sharp border-neutral-400 text-primary-600 focus:ring-primary-600"
+                className="h-6 w-6 shrink-0 rounded-sharp border-neutral-400 text-primary-600 focus:ring-primary-600"
               />
               <span>{option.label}</span>
             </label>
@@ -197,7 +197,7 @@ export function SelfAssessment(): JSX.Element {
                 onChange={() => {
                   handleStep2Change(option.value);
                 }}
-                className="mt-1 h-4 w-4 rounded-sharp border-neutral-400 text-primary-600 focus:ring-primary-600"
+                className="h-6 w-6 shrink-0 rounded-sharp border-neutral-400 text-primary-600 focus:ring-primary-600"
               />
               <span>{option.label}</span>
             </label>

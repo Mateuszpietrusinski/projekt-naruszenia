@@ -160,7 +160,7 @@ export function SectionD_Description(): JSX.Element {
           className={selectClasses}
           {...register("incident_detection_source")}
         >
-          <option value="">— wybierz —</option>
+          <option value="" disabled>— wybierz —</option>
           {DETECTION_SOURCE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}

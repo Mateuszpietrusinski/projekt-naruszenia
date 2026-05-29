@@ -34,37 +34,37 @@ const STATUS_VISUALS: Record<IncidentStatus, StatusVisual> = {
   SUBMITTED: {
     shortLabel: "Nowe",
     ariaLabel: "Status: zgłoszone",
-    classes: "bg-slate-200 text-slate-800",
+    classes: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100",
   },
   IN_REVIEW: {
     shortLabel: "W analizie",
     ariaLabel: "Status: w analizie",
-    classes: "bg-blue-100 text-blue-900",
+    classes: "bg-blue-100 text-blue-900 dark:bg-blue-900 dark:text-blue-100",
   },
   PENDING_INFO: {
     shortLabel: "Oczekuje",
     ariaLabel: "Status: oczekuje na uzupełnienie",
-    classes: "bg-amber-100 text-amber-900",
+    classes: "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100",
   },
   ESCALATED_UODO: {
     shortLabel: "UODO",
     ariaLabel: "Status: zgłoszone do UODO",
-    classes: "bg-red-100 text-red-900",
+    classes: "bg-red-100 text-red-900 dark:bg-red-900 dark:text-red-100",
   },
   CLOSED_NO_BREACH: {
     shortLabel: "Bez naruszenia",
     ariaLabel: "Status: zamknięte — brak naruszenia",
-    classes: "bg-green-100 text-green-900",
+    classes: "bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100",
   },
   CLOSED_RESOLVED: {
     shortLabel: "Zamknięte",
     ariaLabel: "Status: zamknięte — rozwiązane",
-    classes: "bg-green-100 text-green-900",
+    classes: "bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100",
   },
   ARCHIVED: {
     shortLabel: "Archiwum",
     ariaLabel: "Status: zarchiwizowane",
-    classes: "bg-slate-300 text-slate-900",
+    classes: "bg-slate-300 text-slate-900 dark:bg-slate-600 dark:text-slate-100",
   },
 };
 

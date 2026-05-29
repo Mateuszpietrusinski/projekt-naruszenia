@@ -29,13 +29,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-blue-700 text-white hover:bg-blue-800 focus-visible:ring-blue-600 disabled:bg-blue-300",
+    "bg-blue-700 text-white hover:bg-blue-800 focus-visible:ring-blue-600 disabled:bg-slate-200 disabled:text-slate-800",
   secondary:
-    "bg-white text-slate-900 border border-slate-300 hover:bg-slate-100 focus-visible:ring-slate-500 disabled:bg-slate-100 disabled:text-slate-400",
+    "bg-white text-slate-900 border border-slate-300 hover:bg-slate-100 focus-visible:ring-slate-500 disabled:bg-slate-200 disabled:text-slate-800",
   ghost:
-    "bg-transparent text-blue-700 hover:bg-blue-50 focus-visible:ring-blue-600 disabled:text-slate-400",
+    "bg-transparent text-blue-700 hover:bg-blue-50 focus-visible:ring-blue-600 disabled:text-slate-600",
   danger:
-    "bg-red-700 text-white hover:bg-red-800 focus-visible:ring-red-600 disabled:bg-red-300",
+    "bg-red-700 text-white hover:bg-red-800 focus-visible:ring-red-600 disabled:bg-slate-200 disabled:text-slate-800",
 };
 
 const BASE_CLASSES =
@@ -59,7 +59,6 @@ export function Button({
       type={type}
       disabled={disabled === true || isLoading}
       aria-busy={isLoading || undefined}
-      aria-disabled={disabled === true || isLoading || undefined}
       className={composed}
     >
       {isLoading ? <Spinner size={14} /> : null}

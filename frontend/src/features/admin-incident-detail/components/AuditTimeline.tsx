@@ -91,7 +91,7 @@ function TimestampCell({ iso }: { iso: string }): JSX.Element {
   const date = new Date(iso);
   const text = Number.isNaN(date.valueOf()) ? iso : date.toLocaleString("pl-PL");
   return (
-    <time dateTime={iso} title={iso} className="text-xs text-slate-500">
+    <time dateTime={iso} title={iso} className="text-xs text-slate-600">
       {text}
     </time>
   );
@@ -208,7 +208,7 @@ export function AuditTimeline({ events }: AuditTimelineProps): JSX.Element {
               <p className="text-sm font-semibold text-slate-800">{label}</p>
               <TimestampCell iso={event.created_at} />
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               autor: <span className="font-mono">{actorLabel(event.actor_id)}</span>
             </p>
             <PayloadRenderer event={event} />
