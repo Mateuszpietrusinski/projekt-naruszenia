@@ -264,10 +264,11 @@ describeFeature(feature, ({ Scenario, BeforeEachScenario, AfterEachScenario }) =
         const button = screen.getByRole("button", { name: /Wyślij zgłoszenie/iu });
         expect(button).toBeDisabled();
       });
-      And('the submit button has aria-disabled="true"', () => {
+      And("the submit button does not have aria-disabled attribute", () => {
         mountPage();
         const button = screen.getByRole("button", { name: /Wyślij zgłoszenie/iu });
-        expect(button.getAttribute("aria-disabled")).toBe("true");
+        expect(button).toBeDisabled();
+        expect(button).not.toHaveAttribute("aria-disabled");
       });
     },
   );

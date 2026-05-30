@@ -21,12 +21,12 @@ export function Fieldset({ legend, id, children }: FieldsetProps): JSX.Element {
   return (
     <fieldset
       id={id}
-      className="mt-8 rounded-md border border-slate-200 bg-white p-5"
+      className="mt-8 scroll-mt-20 rounded-md border border-slate-200 bg-white p-5"
     >
-      <legend className="px-2 text-lg font-semibold text-slate-900">
+      <legend className="float-left w-full pb-3 text-lg font-semibold text-slate-900">
         {legend}
       </legend>
-      <div className="space-y-4">{children}</div>
+      <div className="clear-both space-y-4">{children}</div>
     </fieldset>
   );
 }

@@ -11,6 +11,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 
 import { Field } from "@/shared/ui/Field";
 import { Fieldset } from "@/shared/ui/Fieldset";
+import { InlineError } from "@/shared/ui/InlineError";
 
 import type { IncidentReportInput } from "../schemas/IncidentReportSchema";
 import { todayIsoDate } from "../schemas/IncidentReportSchema";
@@ -78,17 +79,22 @@ export function SectionH_Actions(): JSX.Element {
         />
       </Field>
 
-      <Field
-        label="Czy zgłoszono (lub planuje się zgłoszenie) do organu nadzorczego (UODO)?"
-        htmlFor="supervisory_authority_notified"
-        error={errors.supervisory_authority_notified?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("supervisory_authority_notified")}
-        />
-      </Field>
+      <div>
+        <label htmlFor="supervisory_authority_notified" className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+          <input
+            type="checkbox"
+            id="supervisory_authority_notified"
+            className={checkboxClasses}
+            aria-invalid={Boolean(errors.supervisory_authority_notified)}
+            aria-describedby={errors.supervisory_authority_notified ? "supervisory_authority_notified-error" : undefined}
+            {...register("supervisory_authority_notified")}
+          />
+          <span>Czy zgłoszono (lub planuje się zgłoszenie) do organu nadzorczego (UODO)?</span>
+        </label>
+        {errors.supervisory_authority_notified?.message && (
+          <InlineError id="supervisory_authority_notified-error">{errors.supervisory_authority_notified.message}</InlineError>
+        )}
+      </div>
 
       {supervisoryNotified ? (
         <Field

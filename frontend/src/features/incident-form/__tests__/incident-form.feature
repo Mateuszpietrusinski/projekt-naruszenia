@@ -42,7 +42,7 @@ Feature: Public breach-report form
   Scenario: Submit button is disabled until both Section J checkboxes are checked
     Given the visitor opens the breach-report form
     Then the submit button is rendered with the disabled attribute
-    And the submit button has aria-disabled="true"
+    And the submit button does not have aria-disabled attribute
 
   @PRD-024 @frontend
   Scenario: Every input has a programmatic label

@@ -100,7 +100,7 @@ export function IncidentFormPage(): JSX.Element {
           anonimowy/a — w trybie anonimowym nie zbieramy adresu e-mail ani
           danych identyfikujących zgłaszającego.
         </p>
-        <div className="mt-8 flex items-start gap-4 rounded-xl border-l-4 border-primary-600 bg-primary-50 p-5 text-sm text-primary-900">
+        <div className="mt-8 flex items-start gap-4 rounded-xl border border-border border-l-4 border-l-primary-600 bg-surface-tinted p-5 text-sm text-foreground">
           <ClockIcon />
           <div>
             <strong>Termin 72 godzin (RODO Art. 33(1)).</strong>{" "}

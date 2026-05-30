@@ -15,6 +15,7 @@ import { useFormContext, useWatch } from "react-hook-form";
 import { Field } from "@/shared/ui/Field";
 import { Fieldset } from "@/shared/ui/Fieldset";
 import { InlineError } from "@/shared/ui/InlineError";
+import { RequiredMarker } from "@/shared/ui/RequiredMarker";
 
 import type { IncidentReportInput } from "../schemas/IncidentReportSchema";
 import {
@@ -44,11 +45,12 @@ export function SectionE_Category(): JSX.Element {
   return (
     <Fieldset id="section-e" legend="E. Kategoria naruszenia">
       <fieldset
+        role="group"
         aria-describedby={breachTypeErrorId}
         aria-invalid={Boolean(breachTypeError)}
       >
         <legend className="text-sm font-medium text-slate-800">
-          Rodzaj naruszenia (wybierz co najmniej jeden) *
+          Rodzaj naruszenia (wybierz co najmniej jeden)<RequiredMarker />
         </legend>
         <div className="mt-2 space-y-2">
           {BREACH_TYPE_OPTIONS.map((option) => (
@@ -78,7 +80,7 @@ export function SectionE_Category(): JSX.Element {
         error={errors.breach_cause?.message}
       >
         <select className={selectClasses} {...register("breach_cause")}>
-          <option value="">— wybierz —</option>
+          <option value="" disabled>— wybierz —</option>
           {BREACH_CAUSE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -104,18 +106,28 @@ export function SectionE_Category(): JSX.Element {
         </Field>
       ) : null}
 
-      <Field
-        label="Naruszenie było wynikiem celowego działania (złośliwego)"
-        htmlFor="malicious_intent"
-        hint="Kryterium ENISA Severity wpływające na ocenę ryzyka."
-        error={errors.malicious_intent?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("malicious_intent")}
-        />
-      </Field>
+      <div>
+        <label
+          htmlFor="malicious_intent"
+          className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800"
+        >
+          <input
+            type="checkbox"
+            id="malicious_intent"
+            className={checkboxClasses}
+            aria-invalid={Boolean(errors.malicious_intent)}
+            aria-describedby={[errors.malicious_intent ? "malicious_intent-error" : "", "malicious_intent-hint"].filter(Boolean).join(" ") || undefined}
+            {...register("malicious_intent")}
+          />
+          <span>Naruszenie było wynikiem celowego działania (złośliwego)</span>
+        </label>
+        <small id="malicious_intent-hint" className="mt-1 block text-xs text-slate-600">
+          Kryterium ENISA Severity wpływające na ocenę ryzyka.
+        </small>
+        {errors.malicious_intent?.message && (
+          <InlineError id="malicious_intent-error">{errors.malicious_intent.message}</InlineError>
+        )}
+      </div>
     </Fieldset>
   );
 }

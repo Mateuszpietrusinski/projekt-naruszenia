@@ -81,7 +81,7 @@ export function Field({
       </label>
       <div className="mt-1">{childWithA11y}</div>
       {hint && hintId ? (
-        <small id={hintId} className="mt-1 block text-xs text-slate-500">
+        <small id={hintId} className="mt-1 block text-xs text-slate-600">
           {hint}
         </small>
       ) : null}

@@ -88,17 +88,24 @@ export function SectionC_Organisation(): JSX.Element {
         />
       </Field>
 
-      <Field
-        label="Organizacja wyznaczyła Inspektora Ochrony Danych (IOD)"
-        htmlFor="org_has_dpo"
-        hint="Po zaznaczeniu pojawi się blok kontaktowy IOD. W przeciwnym razie należy podać osobę kontaktową administratora."
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("org_has_dpo")}
-        />
-      </Field>
+      <div>
+        <label
+          htmlFor="org_has_dpo"
+          className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800"
+        >
+          <input
+            type="checkbox"
+            id="org_has_dpo"
+            className={checkboxClasses}
+            aria-describedby="org_has_dpo-hint"
+            {...register("org_has_dpo")}
+          />
+          <span>Organizacja wyznaczyła Inspektora Ochrony Danych (IOD)</span>
+        </label>
+        <small id="org_has_dpo-hint" className="mt-1 block text-xs text-slate-600">
+          Po zaznaczeniu pojawi się blok kontaktowy IOD. W przeciwnym razie należy podać osobę kontaktową administratora.
+        </small>
+      </div>
 
       {hasDpo ? (
         <>

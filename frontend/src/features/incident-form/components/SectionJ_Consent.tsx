@@ -12,8 +12,9 @@
  */
 import { useFormContext, useWatch } from "react-hook-form";
 
-import { Field } from "@/shared/ui/Field";
 import { Fieldset } from "@/shared/ui/Fieldset";
+import { InlineError } from "@/shared/ui/InlineError";
+import { RequiredMarker } from "@/shared/ui/RequiredMarker";
 
 import type { IncidentReportInput } from "../schemas/IncidentReportSchema";
 import {
@@ -53,44 +54,69 @@ export function SectionJ_Consent({
 
   return (
     <Fieldset id="section-j" legend="J. Zgody i oświadczenia">
-      <p className="text-sm leading-relaxed text-slate-700">
+      <p className="text-justify text-sm leading-relaxed text-slate-700">
         {CONSENT_DATA_PROCESSING_TEXT}
       </p>
-      <Field
-        label="Wyrażam zgodę na przetwarzanie danych zgodnie z powyższą klauzulą informacyjną"
-        htmlFor="consent_data_processing"
-        required
-        error={errors.consent_data_processing?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("consent_data_processing")}
-        />
-      </Field>
+      <div>
+        <label
+          htmlFor="consent_data_processing"
+          className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800"
+        >
+          <input
+            type="checkbox"
+            id="consent_data_processing"
+            className={checkboxClasses}
+            aria-required
+            aria-invalid={Boolean(errors.consent_data_processing)}
+            aria-describedby={errors.consent_data_processing ? "consent_data_processing-error" : undefined}
+            {...register("consent_data_processing")}
+          />
+          <span>
+            Wyrażam zgodę na przetwarzanie danych zgodnie z powyższą klauzulą informacyjną
+            <RequiredMarker />
+          </span>
+        </label>
+        {errors.consent_data_processing?.message && (
+          <InlineError id="consent_data_processing-error">
+            {errors.consent_data_processing.message}
+          </InlineError>
+        )}
+      </div>
 
-      <p className="text-sm leading-relaxed text-slate-700">
+      <p className="text-justify text-sm leading-relaxed text-slate-700">
         {DECLARATION_TRUTHFULNESS_TEXT}
       </p>
-      <Field
-        label="Oświadczam zgodność powyższych informacji z prawdą"
-        htmlFor="declaration_truthfulness"
-        required
-        error={errors.declaration_truthfulness?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("declaration_truthfulness")}
-        />
-      </Field>
+      <div>
+        <label
+          htmlFor="declaration_truthfulness"
+          className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800"
+        >
+          <input
+            type="checkbox"
+            id="declaration_truthfulness"
+            className={checkboxClasses}
+            aria-required
+            aria-invalid={Boolean(errors.declaration_truthfulness)}
+            aria-describedby={errors.declaration_truthfulness ? "declaration_truthfulness-error" : undefined}
+            {...register("declaration_truthfulness")}
+          />
+          <span>
+            Oświadczam zgodność powyższych informacji z prawdą
+            <RequiredMarker />
+          </span>
+        </label>
+        {errors.declaration_truthfulness?.message && (
+          <InlineError id="declaration_truthfulness-error">
+            {errors.declaration_truthfulness.message}
+          </InlineError>
+        )}
+      </div>
 
       <div className="pt-4">
         <button
           type="submit"
           disabled={disabled}
-          aria-disabled={disabled}
-          className="inline-flex items-center justify-center rounded-md bg-blue-700 px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
+          className="inline-flex items-center justify-center rounded-md bg-blue-700 px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-800"
         >
           {submitLabel}
         </button>

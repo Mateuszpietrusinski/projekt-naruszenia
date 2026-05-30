@@ -97,7 +97,7 @@ export function AttachmentManager({
                 <p className="truncate text-sm font-medium text-slate-900">
                   {item.filename_original}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600">
                   {item.mime_type} · {formatBytes(item.size_bytes)}
                 </p>
               </div>

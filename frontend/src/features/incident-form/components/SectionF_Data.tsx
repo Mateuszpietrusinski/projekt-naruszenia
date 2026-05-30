@@ -12,6 +12,7 @@ import { useFormContext } from "react-hook-form";
 import { Field } from "@/shared/ui/Field";
 import { Fieldset } from "@/shared/ui/Fieldset";
 import { InlineError } from "@/shared/ui/InlineError";
+import { RequiredMarker } from "@/shared/ui/RequiredMarker";
 
 import type { IncidentReportInput } from "../schemas/IncidentReportSchema";
 import {
@@ -35,11 +36,12 @@ export function SectionF_Data(): JSX.Element {
   return (
     <Fieldset id="section-f" legend="F. Dane objęte naruszeniem">
       <fieldset
+        role="group"
         aria-describedby={personErrorId}
         aria-invalid={Boolean(personError)}
       >
         <legend className="text-sm font-medium text-slate-800">
-          Kategorie osób, których dane dotyczą *
+          Kategorie osób, których dane dotyczą<RequiredMarker />
         </legend>
         <div className="mt-2 space-y-2">
           {PERSON_CATEGORY_OPTIONS.map((option) => (
@@ -63,11 +65,12 @@ export function SectionF_Data(): JSX.Element {
       </fieldset>
 
       <fieldset
+        role="group"
         aria-describedby={dataErrorId}
         aria-invalid={Boolean(dataError)}
       >
         <legend className="text-sm font-medium text-slate-800">
-          Kategorie danych osobowych objętych naruszeniem *
+          Kategorie danych osobowych objętych naruszeniem<RequiredMarker />
         </legend>
         <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
           {DATA_CATEGORY_OPTIONS.map((option) => (
@@ -90,17 +93,22 @@ export function SectionF_Data(): JSX.Element {
         ) : null}
       </fieldset>
 
-      <Field
-        label="Czy wśród danych są szczególne kategorie (art. 9 RODO)?"
-        htmlFor="special_categories_art9"
-        error={errors.special_categories_art9?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("special_categories_art9")}
-        />
-      </Field>
+      <div>
+        <label htmlFor="special_categories_art9" className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+          <input
+            type="checkbox"
+            id="special_categories_art9"
+            className={checkboxClasses}
+            aria-invalid={Boolean(errors.special_categories_art9)}
+            aria-describedby={errors.special_categories_art9 ? "special_categories_art9-error" : undefined}
+            {...register("special_categories_art9")}
+          />
+          <span>Czy wśród danych są szczególne kategorie (art. 9 RODO)?</span>
+        </label>
+        {errors.special_categories_art9?.message && (
+          <InlineError id="special_categories_art9-error">{errors.special_categories_art9.message}</InlineError>
+        )}
+      </div>
 
       <Field
         label="Szacowana liczba osób, których dane dotyczą"
@@ -132,41 +140,56 @@ export function SectionF_Data(): JSX.Element {
         />
       </Field>
 
-      <Field
-        label="Czy wśród poszkodowanych są dzieci (poniżej 18 lat)?"
-        htmlFor="children_involved"
-        error={errors.children_involved?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("children_involved")}
-        />
-      </Field>
+      <div>
+        <label htmlFor="children_involved" className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+          <input
+            type="checkbox"
+            id="children_involved"
+            className={checkboxClasses}
+            aria-invalid={Boolean(errors.children_involved)}
+            aria-describedby={errors.children_involved ? "children_involved-error" : undefined}
+            {...register("children_involved")}
+          />
+          <span>Czy wśród poszkodowanych są dzieci (poniżej 18 lat)?</span>
+        </label>
+        {errors.children_involved?.message && (
+          <InlineError id="children_involved-error">{errors.children_involved.message}</InlineError>
+        )}
+      </div>
 
-      <Field
-        label="Czy naruszone dane były zaszyfrowane?"
-        htmlFor="data_encrypted"
-        error={errors.data_encrypted?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("data_encrypted")}
-        />
-      </Field>
+      <div>
+        <label htmlFor="data_encrypted" className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+          <input
+            type="checkbox"
+            id="data_encrypted"
+            className={checkboxClasses}
+            aria-invalid={Boolean(errors.data_encrypted)}
+            aria-describedby={errors.data_encrypted ? "data_encrypted-error" : undefined}
+            {...register("data_encrypted")}
+          />
+          <span>Czy naruszone dane były zaszyfrowane?</span>
+        </label>
+        {errors.data_encrypted?.message && (
+          <InlineError id="data_encrypted-error">{errors.data_encrypted.message}</InlineError>
+        )}
+      </div>
 
-      <Field
-        label="Czy naruszone dane były pseudonimizowane?"
-        htmlFor="data_pseudonymised"
-        error={errors.data_pseudonymised?.message}
-      >
-        <input
-          type="checkbox"
-          className={checkboxClasses}
-          {...register("data_pseudonymised")}
-        />
-      </Field>
+      <div>
+        <label htmlFor="data_pseudonymised" className="flex cursor-pointer items-start gap-3 text-sm font-medium text-slate-800">
+          <input
+            type="checkbox"
+            id="data_pseudonymised"
+            className={checkboxClasses}
+            aria-invalid={Boolean(errors.data_pseudonymised)}
+            aria-describedby={errors.data_pseudonymised ? "data_pseudonymised-error" : undefined}
+            {...register("data_pseudonymised")}
+          />
+          <span>Czy naruszone dane były pseudonimizowane?</span>
+        </label>
+        {errors.data_pseudonymised?.message && (
+          <InlineError id="data_pseudonymised-error">{errors.data_pseudonymised.message}</InlineError>
+        )}
+      </div>
     </Fieldset>
   );
 }

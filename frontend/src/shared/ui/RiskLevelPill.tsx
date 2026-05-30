@@ -31,22 +31,22 @@ const RISK_VISUALS: Record<RiskLevel, RiskVisual> = {
   LOW: {
     shortLabel: "Niskie",
     ariaLabel: "Poziom ryzyka: niski",
-    classes: "bg-green-100 text-green-900",
+    classes: "bg-green-100 text-green-900 dark:bg-green-900 dark:text-green-100",
   },
   MEDIUM: {
     shortLabel: "Średnie",
     ariaLabel: "Poziom ryzyka: średni",
-    classes: "bg-amber-100 text-amber-900",
+    classes: "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100",
   },
   HIGH: {
     shortLabel: "Wysokie",
     ariaLabel: "Poziom ryzyka: wysoki",
-    classes: "bg-orange-200 text-orange-900",
+    classes: "bg-orange-200 text-orange-900 dark:bg-orange-800 dark:text-orange-100",
   },
   VERY_HIGH: {
     shortLabel: "Bardzo wysokie",
     ariaLabel: "Poziom ryzyka: bardzo wysoki",
-    classes: "bg-red-200 text-red-900",
+    classes: "bg-red-200 text-red-900 dark:bg-red-800 dark:text-red-100",
   },
 };
 
