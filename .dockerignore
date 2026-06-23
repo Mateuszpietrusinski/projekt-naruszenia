@@ -1,9 +1,9 @@
-# Build-context ignore for the backend image (compose `context: .`).
-# Keep this tight: only README.md + backend/{pyproject,uv.lock,src,alembic,scripts,entrypoint.sh}
-# are actually used by backend/Dockerfile. Everything else just slows the
-# context upload and risks leaking secrets.
+# Build-context ignore for the backend image (compose `context: .`) and the
+# combined Railway image (Dockerfile.railway, which also needs frontend/ src).
+# frontend/ source is kept; only its regenerated dirs are excluded below.
 
-frontend/
+frontend/node_modules/
+frontend/dist/
 docs/
 openspec/
 scripts/
