@@ -1,0 +1,24 @@
+# Railway terminates TLS at the edge and forwards plain HTTP to $PORT.
+# Caddy serves the built SPA and reverse-proxies the API to uvicorn.
+{
+	admin off
+	auto_https off
+}
+
+:{$PORT} {
+	encode gzip
+
+	# API + health go to uvicorn (same container, loopback).
+	@api path /api/* /health
+	handle @api {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	# Everything else is the SPA; unknown paths fall back to index.html
+	# so client-side routes (/admin, /report, ...) resolve.
+	handle {
+		root * /app/frontend/dist
+		try_files {path} /index.html
+		file_server
+	}
+}
